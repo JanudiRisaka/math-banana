@@ -4,7 +4,8 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const ending of ['timer', 'lives']) {
+    for (const scenario of ['correct answer', 'timer', 'lives']) {
+      const correctAnswer = scenario === 'correct answer';
       const page = await browser.newPage();
       const scores = [];
       const pageErrors = [];
@@ -21,17 +22,41 @@ const { chromium } = require('playwright');
           : { success: true, status: 'ok', data: path.endsWith('leaderboard') ? [] : {} };
         await route.fulfill({ json: data });
       });
-      let failPuzzle = ending === 'lives';
+      let failPuzzle = scenario === 'lives';
+      const firstPuzzle = '/favicon.svg';
+      const nextPuzzle = '/favicon.svg?puzzle=2';
+      let question = firstPuzzle;
       await page.route('https://marcconrad.com/uob/banana/api.php', route => {
         if (failPuzzle) {
           failPuzzle = false;
           return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
         }
-        return route.fulfill({ json: { question: '/favicon.svg', solution: 0 } });
+        return route.fulfill({ json: { question, solution: 0 } });
       });
       await page.goto('http://localhost:5173/game');
-      await page.getByText('Expert', {exact:true}).click({ timeout: 10000 });
-      if (ending === 'lives') {
+      await page.getByText(correctAnswer ? 'Beginner' : 'Expert', { exact: true }).click({ timeout: 10000 });
+      if (correctAnswer) {
+        const board = page.locator('main');
+        const filledHearts = board.locator('svg.lucide-heart[fill="currentColor"]');
+        const puzzle = board.getByAltText('Math Question', { exact: true });
+        await puzzle.waitFor();
+        assert.equal(await puzzle.getAttribute('src'), firstPuzzle);
+        assert.ok(await board.getByText('0', { exact: true }).isVisible());
+        assert.equal(await filledHearts.count(), 3);
+
+        question = nextPuzzle;
+        await board.getByRole('spinbutton').fill('0');
+        const submit = board.getByRole('button', { name: 'Submit Answer' });
+        await submit.click();
+        await puzzle.and(board.locator(`img[src="${nextPuzzle}"]`)).waitFor();
+        assert.ok(await board.getByText('100', { exact: true }).isVisible());
+        assert.equal(await filledHearts.count(), 3);
+        assert.deepEqual(pageErrors, []);
+        console.log('Beginner correct answer: 100 points, three lives, next puzzle shown');
+        await page.close();
+        continue;
+      }
+      if (scenario === 'lives') {
         const retry = page.getByRole('button', { name: 'Try Again' });
         await retry.waitFor();
         await page.getByRole('spinbutton').fill('1');
@@ -41,11 +66,11 @@ const { chromium } = require('playwright');
         await retry.click();
       }
       await page.getByAltText('Math Question').waitFor();
-      if (ending === 'lives') {
+      if (scenario === 'lives') {
         await page.getByText('29s', { exact: true }).waitFor({ timeout: 5000 });
         console.log('Puzzle retry paused the timer and resumed play');
       }
-      if (ending === 'lives') {
+      if (scenario === 'lives') {
         for (let i = 0; i < 3; i++) {
           await page.getByRole('spinbutton').fill('1');
           await page.getByRole('button', { name: 'Submit Answer' }).click();
@@ -54,12 +79,12 @@ const { chromium } = require('playwright');
       try {
         await page.getByRole('heading', { name: 'Game Over', exact: true }).waitFor({ timeout: 45000 });
       } catch (error) {
-        console.error({ ending, scores, pageErrors, screen: await page.locator('main').innerText({ timeout: 2000 }).catch(() => '') });
+        console.error({ scenario, scores, pageErrors, screen: await page.locator('main').innerText({ timeout: 2000 }).catch(() => '') });
         throw error;
       }
       assert.deepEqual(scores, [0]);
       assert.deepEqual(pageErrors, []);
-      console.log(ending + ': one score request and Game Over shown');
+      console.log(scenario + ': one score request and Game Over shown');
       await page.close();
     }
   } finally {
