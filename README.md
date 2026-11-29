@@ -77,3 +77,5 @@ See the [architecture notes](docs/ARCHITECTURE.md) and [event examples](docs/EVE
 3. Play with a second test account and confirm the leaderboard ranks both accounts by high score.
 
 Record the actual results of these checks after running the app with a test database and mail configuration.
+
+See the [QA guide](qa/README.md) for manual test cases, the importable Postman collection, Playwright and Selenium commands, and GitHub Actions coverage.
