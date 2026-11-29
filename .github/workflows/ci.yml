@@ -43,11 +43,6 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent http://localhost:5173/game > /dev/null
           node client/e2e/round.cjs
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install Selenium
-        run: python -m pip install -r qa/selenium/requirements.txt
       - name: Run Postman, Playwright and Selenium smoke tests
         env:
           VITE_API_BASE_URL: http://localhost:5000
@@ -62,4 +57,4 @@ jobs:
           curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://localhost:5173/ > /dev/null
           npm exec --yes --package=newman@6.2.1 -- newman run qa/postman/math-banana.postman_collection.json --folder Smoke
           node client/e2e/auth.cjs
-          python qa/selenium/test_navigation.py
+          npm --prefix client run test:selenium

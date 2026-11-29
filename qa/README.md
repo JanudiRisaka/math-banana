@@ -40,11 +40,11 @@ npm exec --prefix client -- playwright install chromium
 node client/e2e/auth.cjs
 ```
 
-For Selenium, install Google Chrome and use Python 3.12. Selenium Manager resolves a matching driver when needed.
+The Selenium tests use JavaScript and Google Chrome. Selenium Manager resolves a matching ChromeDriver when needed. From the repository root, install the client dependencies and run:
 
 ```bash
-python -m pip install -r qa/selenium/requirements.txt
-python qa/selenium/test_navigation.py
+npm --prefix client ci
+npm --prefix client run test:selenium
 ```
 
 The browser smoke suites default to `http://localhost:5173`. Set `QA_CLIENT_URL` if using a different frontend URL and configure the app's API and CORS settings to match.
