@@ -82,37 +82,33 @@ export const signup = async (req, res) => {
 	}
 
 	try {
-	// Check if the user already exists
-	const existingUser = await User.findOne({email});
+		const existingUser = await User.findOne({ email });
+		if (existingUser) {
+			return res.status(409).json({ success: false, message: 'An account already exists for this email.' });
+		}
 
-	if (existingUser) {
-		return res.json({
-			success: false,
-			message: "User already exists"
-		  });
-	}
+		const hashedPassword = await bcryptjs.hash(password, 10);
+		const user = new User({ username, email, password: hashedPassword });
+		await user.save();
 
-	// Hash the password and create a new user
-	const hashedPassword = await bcryptjs.hash(password, 10);
-
-	const user = new User({
-		username: username,
-		email: email,
-		password: hashedPassword
-	});
-
-	await user.save();
-
-	// Respond with success and prompt email verification
-	res.status(201).json({
-		success: true,
-		message: 'Registration successful. Please verify your email.',
-		email: user.email
-	  });
-
+		return res.status(201).json({
+			success: true,
+			message: 'Registration successful. Please verify your email.',
+			email: user.email
+		});
 	} catch (error) {
-		return res.json({ success: false, message: error.message });
-
+		if (error.code === 11000) {
+			return res.status(409).json({ success: false, message: 'An account already exists for this email.' });
+		}
+		console.error('Signup failed:', error.name, error.cause?.code || error.code || '');
+		if (['MongoServerSelectionError', 'MongooseServerSelectionError', 'MongoNetworkError',
+			'MongoNetworkTimeoutError', 'MongoNotConnectedError'].includes(error.name)) {
+			return res.status(503).json({
+				success: false,
+				message: 'The database is temporarily unavailable. Please try again.'
+			});
+		}
+		return res.status(500).json({ success: false, message: 'Could not create your account. Please try again.' });
 	}
 };
 

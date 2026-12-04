@@ -30,7 +30,7 @@
     const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const { signup } = useAuth(); // Now works correctly
+    const { signup } = useAuth();
     const navigate = useNavigate();
 
     const handleLogoClick = () => {
@@ -76,7 +76,7 @@ const handleSubmit = async (e) => {
 
   } catch (err) {
     console.error('Signup error caught:', err);
-    setError(err.message);
+    setError(err instanceof z.ZodError ? err.issues[0].message : err.message);
   } finally {
     setLoading(false);
   }
@@ -122,14 +122,16 @@ const handleSubmit = async (e) => {
               animate={{ opacity: 1 }}
               className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-center"
             >
-{error.startsWith('Cannot connect') ? (
-      <>
-        {error} <br />
-        <span className="text-sm">Please check your backend server</span>
-      </>
-    ) : (
-      error
-    )}
+              <p role="alert">{error}</p>
+              {formData.email && (
+                <Link
+                  to="/verify-email"
+                  state={{ email: formData.email.trim().toLowerCase() }}
+                  className="mt-2 inline-block text-sm text-yellow-400 hover:text-yellow-300"
+                >
+                  Verify an existing account
+                </Link>
+              )}
             </motion.div>
           )}
 

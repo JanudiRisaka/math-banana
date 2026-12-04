@@ -52,6 +52,40 @@ function postAuth(route, body) {
   });
 }
 
+test('signup reports a database outage and can succeed on retry', async t => {
+  const credentials = {
+    username: 'Player',
+    email: 'player@example.com',
+    password: 'TestPassword123',
+    confirmPassword: 'TestPassword123',
+  };
+  const lookup = t.mock.method(User, 'findOne', async () => {
+    throw Object.assign(new Error('getaddrinfo ENOTFOUND private-db.example.com'), {
+      name: 'MongoServerSelectionError',
+    });
+  });
+  const save = t.mock.method(User.prototype, 'save', async function () {});
+
+  const unavailable = await postAuth('signup', credentials);
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), {
+    success: false,
+    message: 'The database is temporarily unavailable. Please try again.',
+  });
+  assert.equal(save.mock.callCount(), 0);
+
+  lookup.mock.mockImplementation(async () => null);
+  const registered = await postAuth('signup', credentials);
+  assert.equal(registered.status, 201);
+  assert.equal((await registered.json()).email, credentials.email);
+  assert.equal(save.mock.callCount(), 1);
+
+  lookup.mock.mockImplementation(async () => ({ email: credentials.email }));
+  const existing = await postAuth('signup', credentials);
+  assert.equal(existing.status, 409);
+  assert.equal(save.mock.callCount(), 1);
+});
+
 function setMailTestEnvironment(t) {
   const settings = {
     SMTP_USER: 'test-user',

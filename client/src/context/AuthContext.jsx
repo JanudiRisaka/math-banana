@@ -148,23 +148,28 @@ export function AuthProvider({ children }) {
     },
 
     signup: async (credentials) => {
+      const signal = AbortSignal.timeout(15_000);
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/signup`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(credentials),
-          credentials: 'include'
+          credentials: 'include',
+          signal
         });
+        const data = await response.json();
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Signup failed');
+          throw new Error(data.message || 'Signup failed');
         }
-        return await response.json();
+        return data;
       } catch (err) {
-        const errorMessage = err.message.includes('Failed to fetch')
-          ? 'Cannot connect to server. Check your network connection.'
-          : err.message;
-        throw new Error(errorMessage);
+        if (signal.aborted) {
+          throw new Error('Signup took too long. Please try again.');
+        }
+        if (err instanceof TypeError) {
+          throw new Error('Cannot connect to the server. Check your connection and try again.');
+        }
+        throw err;
       }
     },
 
