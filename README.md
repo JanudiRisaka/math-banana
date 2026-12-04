@@ -16,7 +16,7 @@ Sign up, verify your email, sign in, and choose a difficulty. Each game starts w
 
 ## Run locally
 
-You need Node.js and npm (the frontend build was verified on Node.js 24), a MongoDB Atlas connection or another transaction-capable MongoDB deployment, and Brevo SMTP credentials for verification and password reset emails.
+You need Node.js and npm (the frontend build was verified on Node.js 24), a MongoDB Atlas connection or another transaction-capable MongoDB deployment, and an SMTP account for email verification and password resets.
 
 ```bash
 git clone https://github.com/JanudiRisaka/math-banana.git
@@ -31,8 +31,9 @@ Copy [server/.env.example](server/.env.example) to `server/.env` and [client/.en
 | --- | --- |
 | `MONGO_URI` | MongoDB connection URI with a database name |
 | `JWT_SECRET` | A newly generated random secret |
-| `SMTP_USER`, `SMTP_PASS` | Brevo SMTP username and SMTP key |
-| `SENDER_EMAIL` | A sender address verified in Brevo |
+| `SMTP_USER` | SMTP login. Use your full Gmail address for the default setup. |
+| `SMTP_PASS` | SMTP password. For Gmail, use a [Google app password](https://support.google.com/mail/answer/185833). |
+| `SENDER_EMAIL` | The sending address. For Gmail, use the same address as `SMTP_USER`. |
 
 From the repository root, run these in separate terminals:
 
@@ -46,9 +47,21 @@ npm --prefix client run dev
 
 Open [http://localhost:5173](http://localhost:5173). The API listens on port 5000 by default. Open [the health endpoint](http://localhost:5000/api/health) to check that it responds.
 
+### Email setup
+
+The default SMTP settings use Gmail. Enable 2-Step Verification on your Google Account, create an app password, and fill in these values in `server/.env`.
+
+```dotenv
+SMTP_USER=
+SMTP_PASS=
+SENDER_EMAIL=
+```
+
+For another SMTP provider, also set `SMTP_HOST` and `SMTP_PORT` from your provider's settings. The app uses TLS on port `465` and requires STARTTLS on other ports. A custom host defaults to port `587`. Keep the SMTP credentials in the server environment and restart the server after changes.
+
 ## Architecture and coursework
 
-The React/Vite client fetches puzzles directly from the [Banana API](https://marcconrad.com/uob/banana/doc.php). The Express API manages authentication, profiles, and scores in MongoDB. Nodemailer sends verification and reset emails through Brevo, and DiceBear provides avatars.
+The React/Vite client fetches puzzles directly from the [Banana API](https://marcconrad.com/uob/banana/doc.php). The Express API manages authentication, profiles, and scores in MongoDB. Nodemailer sends verification and reset emails through the configured SMTP provider, and DiceBear provides avatars.
 
 | Coursework concept | Where to look |
 | --- | --- |
@@ -66,13 +79,13 @@ See the [architecture notes](docs/ARCHITECTURE.md) and [event examples](docs/EVE
 | Check | Coverage |
 | --- | --- |
 | `npm --prefix client test` | Puzzle parsing, failed HTTP responses, and retry after a network error. |
-| `npm --prefix server test` | API health, JSON responses for unknown routes, and signed-out access to game stats. |
+| `npm --prefix server test` | API health, JSON responses for unknown routes, signed-out access to game stats, and OTP handling with simulated email failures. |
 | `npm --prefix client run build` | Production frontend build. |
 | [Chromium gameplay](client/e2e/round.cjs) | Puzzle retry and timer recovery, plus one score-save request when time or lives run out. The browser test uses mock API responses. |
 
 ### Live-service checks before submission
 
-1. Sign up with a test account, receive the Brevo OTP, verify the account, and sign in.
+1. Sign up with a test account, receive the verification code, verify the account, and sign in. Use **Forgot password?** to check that a reset code also arrives.
 2. Play a round against the live Banana API. Refresh the profile and confirm the completed round is reflected in the stats.
 3. Play with a second test account and confirm the leaderboard ranks both accounts by high score.
 
