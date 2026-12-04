@@ -67,8 +67,27 @@ See the [architecture notes](docs/ARCHITECTURE.md) and [event examples](docs/EVE
 | --- | --- |
 | `npm --prefix client test` | Puzzle parsing, failed HTTP responses, and retry after a network error. |
 | `npm --prefix server test` | API health, JSON responses for unknown routes, and signed-out access to game stats. |
+| `npm --prefix server run test:postman` | Newman checks API health, request validation, and signed-out access. |
 | `npm --prefix client run build` | Production frontend build. |
 | [Chromium gameplay](client/e2e/round.cjs) | Puzzle retry and timer recovery, plus one score-save request when time or lives run out. The browser test uses mock API responses. |
+
+### Postman and Newman
+
+Import the [Math Banana collection](qa/postman/math-banana.postman_collection.json) into Postman. With the API running locally on port 5000, run the smoke tests from the repository root.
+
+```bash
+npm --prefix server run test:postman
+```
+
+GitHub Actions runs the **Smoke** folder against Express without a database or test credentials. To use a different port locally, pass `-- --env-var baseUrl=http://localhost:5001` to the command.
+
+For **Signed-in regression**, start the full app with a test database. Set `testEmail` and `testPassword` in a local Postman environment, use a verified test account, and run the folder in order with the cookie jar enabled. These checks cover the session, rejected profile updates, game stats, leaderboard order, and logout.
+
+To automate that folder too, save a private Postman environment JSON with those two variables outside the repository and pass its path to Newman.
+
+```bash
+npx --yes newman@6.2.3 run qa/postman/math-banana.postman_collection.json --folder "Signed-in regression" --environment "/path/to/private-environment.json" --timeout-request 10000
+```
 
 ### Live-service checks before submission
 
