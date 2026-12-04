@@ -1,13 +1,55 @@
 // This file contains functions for handling user authentication (signup, signin, logout, OTP verification, etc.)
 import User from '../models/user.model.js';
 import jwt from 'jsonwebtoken';
-import dotenv from 'dotenv';
+import { randomInt } from 'node:crypto';
 import bcryptjs from "bcryptjs";
-import transporter from '../config/nodemailer.js'
+import { sendEmail } from '../config/nodemailer.js';
 import { error } from 'console';
-import userModel from '../models/user.model.js';
 
-dotenv.config();
+const OTP_TTL_MS = 5 * 60 * 1000;
+
+async function findOtpUser(email) {
+	const address = email.trim();
+	const user = await User.findOne({ email: address });
+	const lowercase = address.toLowerCase();
+	return user || (address !== lowercase ? User.findOne({ email: lowercase }) : null);
+}
+
+async function getOrCreateOtp(user, codeField, expiryField, accountFilter = {}) {
+	const now = Date.now();
+	if (user[codeField] && user[expiryField] > now) {
+		return user[codeField];
+	}
+
+	const filter = { _id: user._id, ...accountFilter };
+	const updated = await User.findOneAndUpdate(
+		{
+			...filter,
+			$or: [
+				{ [expiryField]: { $lte: now } },
+				{ [expiryField]: { $exists: false } },
+				{ [codeField]: { $in: ['', null] } }
+			]
+		},
+		{ $set: { [codeField]: String(randomInt(100000, 1000000)), [expiryField]: now + OTP_TTL_MS } },
+		{ returnDocument: 'after' }
+	);
+	const current = updated || await User.findOne(filter);
+	return current?.[expiryField] > Date.now() ? current[codeField] : null;
+}
+
+async function sendOtpEmail(res, mail) {
+	try {
+		await sendEmail(mail);
+		return res.json({ success: true, message: 'OTP sent to your email' });
+	} catch (error) {
+		console.error('OTP email delivery failed:', error.code || error.name);
+		return res.status(502).json({
+			success: false,
+			message: 'Could not send the verification code. Please try again.'
+		});
+	}
+}
 
 // User Registration (signup)
 export const signup = async (req, res) => {
@@ -146,10 +188,13 @@ export const logout = async (req, res) => {
 
 // Send Verification OTP to User's Email
 export const sendVerifyOtp = async (req, res) => {
-	try {
-		const { email } = req.body; // Get email from request body
+	const { email } = req.body;
+	if (typeof email !== 'string' || !email.trim()) {
+		return res.status(400).json({ success: false, message: 'Email is required' });
+	}
 
-		const user = await User.findOne({ email });
+	try {
+		const user = await findOtpUser(email);
 
 		if (!user) {
 		  return res.status(404).json({
@@ -165,25 +210,18 @@ export const sendVerifyOtp = async (req, res) => {
 		  });
 		}
 
-		// Generate a 6-digit OTP
-		const otp = String(Math.floor(100000 + Math.random() * 900000));
-
-		user.verifyOtp = otp;
-		user.verifyOtpExpireAt = Date.now() + 5 * 60 * 1000; // 3 minutes
-
-		await user.save();
-
-		// Email options for OTP verification
-		const mailOption = {
-			from: process.env.SENDER_EMAIL,
-			to: user.email,
-			subject: 'Account Verification OTP',
-			text: `Your OTP is ${otp}. Verify your account using this OTP. (valid for 3 minutes)`
+		const otp = await getOrCreateOtp(user, 'verifyOtp', 'verifyOtpExpireAt', {
+			isAccountVerified: { $ne: true }
+		});
+		if (!otp) {
+			return res.status(409).json({ success: false, message: 'Please check your account status and try again.' });
 		}
 
-		await transporter.sendMail(mailOption);
-
-		return res.json({ success: true, message: "OTP sent to your email" });
+		return await sendOtpEmail(res, {
+			to: user.email,
+			subject: 'Account Verification OTP',
+			text: `Your OTP is ${otp}. Verify your account using this OTP. (valid for up to 5 minutes)`
+		});
 
 	} catch (error) {
 		return res.json({ success: false, message: error.message });
@@ -194,31 +232,24 @@ export const sendVerifyOtp = async (req, res) => {
 export const verifyEmail = async (req, res) => {
 	const { email, otp } = req.body;
 
-	if(!email || !otp){
+	if (typeof email !== 'string' || !email.trim() || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
 		return res.json({ success: false, message: 'Missing Details'});
 	}
 
 	try {
-		const user = await User.findOne({ email });
+		const user = await findOtpUser(email);
 
 		if(!user) {
-			return res.json({ success: false, message: 'Missing User not found'});
+			return res.json({ success: false, message: 'User not found'});
 		}
 
 		if(user.verifyOtp === '' || user.verifyOtp !== otp) {
 			return res.json({ success: false, message: 'Invalid OTP'});
 		}
 
-		if(user.verifyOtpExpireAt < Date.now()) {
+		if(user.verifyOtpExpireAt <= Date.now()) {
 			return res.json({ success: false, message: 'OTP expired'});
 		}
-
-		// Update user status to verified and clear OTP fields
-		user.isAccountVerified = true;
-		user.verifyOtp = '';
-		user.verifyOtpExpireAt = 0;
-
-		await user.save();
 
 		// Generate JWT token after successful verification
 		const token = jwt.sign(
@@ -227,22 +258,20 @@ export const verifyEmail = async (req, res) => {
 			{ expiresIn: '7h' }
 		);
 
-		// Set cookie
+		const result = await User.updateOne(
+			{ _id: user._id, verifyOtp: otp, verifyOtpExpireAt: { $gt: Date.now() } },
+			{ $set: { isAccountVerified: true, verifyOtp: '', verifyOtpExpireAt: 0 } }
+		);
+		if (!result.matchedCount) {
+			return res.json({ success: false, message: 'OTP has expired or changed. Use the latest code.' });
+		}
+
 		res.cookie('token', token, {
 			httpOnly: true,
 			secure: process.env.NODE_ENV === 'production',
 			sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
 			maxAge: 7 * 24 * 60 * 60 * 1000
 		});
-
-    	// Send welcome email
-    	const welcomeMail = {
-			from: process.env.SENDER_EMAIL,
-			to: user.email,
-			subject: 'Welcome to Math Banana!',
-			text: `Welcome ${user.username}! Your account has been successfully verified.`
-	  	};
-	  	await transporter.sendMail(welcomeMail);
 
 		res.json({
 			success: true,
@@ -252,6 +281,14 @@ export const verifyEmail = async (req, res) => {
 			  username: user.username,
 			  email: user.email
 			}
+		});
+
+		void sendEmail({
+			to: user.email,
+			subject: 'Welcome to Math Banana!',
+			text: `Welcome ${user.username}! Your account has been successfully verified.`
+		}).catch(error => {
+			console.warn('Welcome email delivery failed:', error.code || error.name);
 		});
 
 	} catch (error) {
@@ -279,34 +316,27 @@ export const isAuthenticated = async (req, res) => {
 export const sendResetOtp = async (req, res) => {
 	const {email} = req.body;
 
-	if(!email) {
-		return res.json({success:false, message: 'Email is required'})
+	if (typeof email !== 'string' || !email.trim()) {
+		return res.status(400).json({ success: false, message: 'Email is required' });
 	}
 
 	try {
-		const user = await User.findOne({email});
+		const user = await findOtpUser(email);
 
 		if(!user) {
 			return res.json({success:false, message: 'User not found'})
 		}
 
-		const otp = String(Math.floor(100000 + Math.random() * 900000));
-
-		user.resetOtp = otp;
-		user.resetOtpExpiredAt = Date.now() + 5 * 60 * 1000;
-
-		await user.save();
-
-		const mailOption = {
-			from: process.env.SENDER_EMAIL,
-			to: user.email,
-			subject: 'Password Reset OTP',
-			text: `Your OTP for resetting your password is ${otp}. Use this OTP to proceed with resetting your password.`
+		const otp = await getOrCreateOtp(user, 'resetOtp', 'resetOtpExpiredAt');
+		if (!otp) {
+			return res.status(409).json({ success: false, message: 'Please request a new password reset code.' });
 		}
 
-		await transporter.sendMail(mailOption);
-
-		return res.json({success: true, message: 'OTP sent to your email'})
+		return await sendOtpEmail(res, {
+			to: user.email,
+			subject: 'Password Reset OTP',
+			text: `Your password reset OTP is ${otp}. It is valid for up to 5 minutes.`
+		});
 
 	} catch (error) {
 		return res.json({ success: false, message: error.message });
@@ -317,12 +347,12 @@ export const sendResetOtp = async (req, res) => {
 export const resetPassword = async (req, res) => {
 	const {email, otp, newPassword} = req.body;
 
-	if(!email || !otp || !newPassword) {
+	if (typeof email !== 'string' || !email.trim() || typeof otp !== 'string' || !/^\d{6}$/.test(otp) || typeof newPassword !== 'string' || !newPassword) {
 		return res.json({ success: false, message: 'Email, OTP, and new password are required' });
 	}
 
 	try {
-		const user = await User.findOne({email});
+		const user = await findOtpUser(email);
 
 		if(!user) {
 			return res.json({ success: false, message: 'User not found' });
@@ -332,18 +362,20 @@ export const resetPassword = async (req, res) => {
 			return res.json({ success: false, message: 'Invalid OTP' });
 		}
 
-		if (user.resetOtpExpiredAt < Date.now()) {
+		if (user.resetOtpExpiredAt <= Date.now()) {
 			return res.json({ success: false, message: 'OTP expired' });
 		}
 
 		 // Hash new password and update user record
 		const hashedPassword = await bcryptjs.hash(newPassword, 10);
 
-		user.password = hashedPassword;
-		user.resetOtp = '';
-		user.resetOtpExpiredAt = 0;
-
-		await user.save();
+		const result = await User.updateOne(
+			{ _id: user._id, resetOtp: otp, resetOtpExpiredAt: { $gt: Date.now() } },
+			{ $set: { password: hashedPassword, resetOtp: '', resetOtpExpiredAt: 0 } }
+		);
+		if (!result.matchedCount) {
+			return res.json({ success: false, message: 'OTP has expired or changed. Use the latest code.' });
+		}
 
 		return res.json({ success: true, message: 'Password has been reset successfully' });
 

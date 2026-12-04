@@ -71,7 +71,7 @@ const handleSubmit = async (e) => {
     }
     // Navigate immediately after successful signup
     navigate('/verify-email', {
-      state: { email: formData.email, fromSignUp: true }
+      state: { email: credentials.email }
     });
 
   } catch (err) {

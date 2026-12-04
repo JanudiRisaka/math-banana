@@ -156,6 +156,9 @@ export default function SignIn() {
               >
                 Forgot password?
               </Link>
+              <Link to="/verify-email" className="text-sm text-yellow-400 hover:text-yellow-300">
+                Verify email
+              </Link>
             </div>
 
             <Button
