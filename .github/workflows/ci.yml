@@ -38,8 +38,23 @@ jobs:
         run: npx --prefix client playwright install --with-deps chromium
       - name: Check round completion in Chromium
         run: |
-          VITE_API_BASE_URL=http://localhost:5173 npm --prefix client run dev -- --port 5173 --strictPort &
+          VITE_API_BASE_URL=http://localhost:5173 node client/node_modules/vite/bin/vite.js client --port 5173 --strictPort &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent http://localhost:5173/game > /dev/null
           node client/e2e/round.cjs
+      - name: Run Postman, Playwright and Selenium smoke tests
+        env:
+          VITE_API_BASE_URL: http://localhost:5000
+          NODE_ENV: development
+        run: |
+          node --input-type=module -e "import app from './server/app.js'; app.listen(5000)" &
+          api_pid=$!
+          node client/node_modules/vite/bin/vite.js client --host localhost --port 5173 --strictPort &
+          client_pid=$!
+          trap 'kill "$api_pid" "$client_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://localhost:5000/api/health > /dev/null
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://localhost:5173/ > /dev/null
+          npm exec --yes --package=newman@6.2.1 -- newman run qa/postman/math-banana.postman_collection.json --folder Smoke
+          node client/e2e/auth.cjs
+          npm --prefix client run test:selenium

@@ -68,7 +68,7 @@ See the [architecture notes](docs/ARCHITECTURE.md) and [event examples](docs/EVE
 | `npm --prefix client test` | Puzzle parsing, failed HTTP responses, and retry after a network error. |
 | `npm --prefix server test` | API health, JSON responses for unknown routes, and signed-out access to game stats. |
 | `npm --prefix client run build` | Production frontend build. |
-| [Chromium gameplay](client/e2e/round.cjs) | Puzzle retry and timer recovery, plus one score-save request when time or lives run out. The browser test uses mock API responses. |
+| [Chromium gameplay](client/e2e/round.cjs) | Correct Beginner answers award 100 points, preserve all three lives, and load the next puzzle. Also checks puzzle retry, timer recovery, and score saving when time or lives run out. The browser test uses mock API responses. |
 
 ### Live-service checks before submission
 
@@ -77,3 +77,5 @@ See the [architecture notes](docs/ARCHITECTURE.md) and [event examples](docs/EVE
 3. Play with a second test account and confirm the leaderboard ranks both accounts by high score.
 
 Record the actual results of these checks after running the app with a test database and mail configuration.
+
+See the [QA guide](qa/README.md) for manual test cases, the importable Postman collection, Playwright and Selenium commands, and GitHub Actions coverage.
