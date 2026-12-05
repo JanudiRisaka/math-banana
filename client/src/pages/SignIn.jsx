@@ -38,6 +38,11 @@ export default function SignIn() {
       // Use the auth context's signin function
       const result = await signin(email, password);
 
+      if (result.code === 'EMAIL_VERIFICATION_REQUIRED') {
+        navigate('/verify-email', { state: { email } });
+        return;
+      }
+
       if (result.success) {
         toast.success('Signed in successfully!');
         navigate('/');
@@ -93,6 +98,7 @@ export default function SignIn() {
 
           {error && (
             <motion.div
+              role="alert"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-center"
@@ -155,6 +161,9 @@ export default function SignIn() {
                 className="text-sm text-yellow-400 hover:text-yellow-300"
               >
                 Forgot password?
+              </Link>
+              <Link to="/verify-email" className="text-sm text-yellow-400 hover:text-yellow-300">
+                Verify email
               </Link>
             </div>
 

@@ -1,6 +1,7 @@
 // This middleware verifies the JWT from the request cookies and attaches user info to the request.
 import jwt from "jsonwebtoken";
 import 'dotenv/config';
+import User from '../models/user.model.js';
 
 const userAuth = async (req, res, next) => {
     const {token} = req.cookies;
@@ -14,13 +15,19 @@ const userAuth = async (req, res, next) => {
         // Verify the token using the secret
         const tokenDecode = jwt.verify(token, process.env.JWT_SECRET);
 
-        // Attach user information to the request if valid
-        if(tokenDecode.userId) {
-            req.user = { userId: tokenDecode.userId };
-        } else {
-            return res.json({success: false, message: 'Invalid token format'});
+        if (!tokenDecode.userId) {
+            return res.json({ success: false, message: 'Invalid token format' });
         }
 
+        const verifiedUser = await User.exists({ _id: tokenDecode.userId, isAccountVerified: true });
+        if (!verifiedUser) {
+            return res.status(403).json({
+                success: false,
+                message: 'A verified account is required.'
+            });
+        }
+
+        req.user = { userId: tokenDecode.userId };
         next();
     } catch (error) {
         return res.json({ success: false, message: error.message });

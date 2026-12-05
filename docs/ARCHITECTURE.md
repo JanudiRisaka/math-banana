@@ -7,12 +7,12 @@ flowchart TD
     DB["MongoDB"]
     Banana["Banana API"]
     DiceBear["DiceBear"]
-    Brevo["Brevo SMTP"]
+    SMTP["SMTP provider"]
     Browser -->|Puzzles| Banana
     Browser -->|Avatar images| DiceBear
     Browser -->|Accounts, profiles, scores| API
     API -->|User and game records| DB
-    API -->|Verification and reset emails| Brevo
+    API -->|Verification and reset emails| SMTP
 ```
 
 ## How a game works

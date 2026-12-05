@@ -35,24 +35,25 @@ export default function ResetPassword() {
     setError('');
 
     try {
-      emailSchema.parse(email);
-      const response = await sendResetOtp(email);
+      const address = emailSchema.parse(email.trim());
+      const response = await sendResetOtp(address);
 
       if (response.success) {
         toast.success('Verification code sent to your email');
+        setEmail(address);
+        setOtp('');
         setOtpSent(true);
       } else {
         setError(response.message || 'Failed to send verification code');
         toast.error(response.message || 'Failed to send verification code');
       }
     } catch (err) {
-      // ... error handling ...
+      setError(err instanceof z.ZodError ? err.issues[0].message : err.message);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Rename the reset handler for clarity
   const handlePasswordReset = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -74,7 +75,7 @@ export default function ResetPassword() {
         toast.error(response.message || 'Password reset failed');
       }
     } catch (err) {
-      // ... error handling ...
+      setError(err.message || 'Password reset failed');
     } finally {
       setIsLoading(false);
     }
@@ -122,6 +123,7 @@ export default function ResetPassword() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
+              role="alert"
               className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-center"
             >
               {error}
@@ -150,11 +152,7 @@ export default function ResetPassword() {
             </div>
           ) : (
             <>
-              <OtpInput
-                value={otp}
-                onChange={(value) => setOtp(value)}
-                error={error}
-              />
+              <OtpInput value={otp} onChange={setOtp} />
 
               <div>
                 <label htmlFor="newPassword" className="block text-sm font-medium text-gray-300 mb-1">
@@ -216,7 +214,7 @@ export default function ResetPassword() {
             type="submit"
             variant="fantasy"
             className="w-full py-2 flex items-center justify-center"
-            disabled={isLoading || (!otpSent && !email) || (otpSent && (!otp || newPassword !== confirmPassword))}
+            disabled={isLoading || (!otpSent && !email) || (otpSent && (otp.length !== 6 || newPassword !== confirmPassword))}
           >
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -226,6 +224,16 @@ export default function ResetPassword() {
               'Send Verification Code'
             )}
           </Button>
+          {otpSent && (
+            <button
+              type="button"
+              onClick={handleSendVerification}
+              disabled={isLoading}
+              className="w-full text-sm text-yellow-400 hover:text-yellow-300 disabled:opacity-50"
+            >
+              Resend verification code
+            </button>
+          )}
         </form>
 
           <p className="text-center text-gray-400 text-sm mt-6">
