@@ -126,9 +126,10 @@ const EmailVerify = () => {
             {isSending ? 'Sending OTP…' : timeLeft > 0 ? `Resend OTP in ${timeLeft}s` : isOtpSent ? 'Resend OTP' : 'Send OTP to Verify'}
           </button>
         </form>
-        <Link to="/signin" className="mt-4 block text-center text-sm text-gray-300 hover:text-white">
-          Back to sign in
-        </Link>
+        <div className="mt-4 flex justify-between text-sm text-gray-300">
+          <Link to="/signup" className="hover:text-white">Restart sign up</Link>
+          <Link to="/signin" className="hover:text-white">Back to sign in</Link>
+        </div>
       </div>
     </div>
   );

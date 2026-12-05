@@ -4,7 +4,7 @@ Math Banana is a browser game where players solve timed arithmetic puzzles, earn
 
 ## How to play
 
-Sign up, verify your email, sign in, and choose a difficulty. Each game starts with three lives. Correct answers earn points and wrong answers cost a life. The game ends when the timer runs out or you run out of lives. Your profile shows your high score and daily streak.
+Sign up, verify your email, and choose a difficulty. Email verification creates your account and signs you in. Finish signup in the same browser within 30 minutes. Each game starts with three lives. Correct answers earn points and wrong answers cost a life. The game ends when the timer runs out or you run out of lives. Your profile shows your high score and daily streak.
 
 | Difficulty | Time limit | Points per correct answer |
 | --- | ---: | ---: |

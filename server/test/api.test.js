@@ -45,15 +45,16 @@ test('game stats require a signed-in session', async () => {
   assert.equal(body.message, 'Not Authorized. Login Again');
 });
 
-function postAuth(route, body) {
+function postAuth(route, body, cookie) {
   return fetch(`${baseUrl}/api/auth/${route}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
     body: JSON.stringify(body),
   });
 }
 
 test('signup reports a database outage and can succeed on retry', async t => {
+  setMailTestEnvironment(t);
   const credentials = {
     username: 'Player',
     email: 'player@example.com',
@@ -77,14 +78,14 @@ test('signup reports a database outage and can succeed on retry', async t => {
 
   lookup.mock.mockImplementation(async () => null);
   const registered = await postAuth('signup', credentials);
-  assert.equal(registered.status, 201);
+  assert.equal(registered.status, 202);
   assert.equal((await registered.json()).email, credentials.email);
-  assert.equal(save.mock.callCount(), 1);
+  assert.equal(save.mock.callCount(), 0);
 
   lookup.mock.mockImplementation(async () => ({ email: credentials.email }));
   const existing = await postAuth('signup', credentials);
   assert.equal(existing.status, 409);
-  assert.equal(save.mock.callCount(), 1);
+  assert.equal(save.mock.callCount(), 0);
 });
 
 function setMailTestEnvironment(t) {
@@ -103,6 +104,63 @@ function setMailTestEnvironment(t) {
     });
   }
 }
+
+test('signup creates a verified user only after checking the emailed OTP', async t => {
+  setMailTestEnvironment(t);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const details = { username: 'Player', email: 'fresh@example.com', password: 'TestPassword123' };
+  let user = null;
+  t.mock.method(User, 'findOne', async () => user);
+  const create = t.mock.method(User, 'create', async data => {
+    user = { ...data, _id: '507f1f77bcf86cd799439011' };
+    return user;
+  });
+  const mail = t.mock.method(transporter, 'sendMail', async () => {});
+  const savedCookie = response => response.headers.getSetCookie().find(cookie => cookie.startsWith('pending_signup='));
+  const cookieValue = response => savedCookie(response).split(';')[0];
+
+  const pending = await postAuth('signup', { ...details, confirmPassword: details.password });
+  assert.equal(pending.status, 202);
+  assert.match(savedCookie(pending), /HttpOnly/);
+  assert.ok(!savedCookie(pending).includes(details.email));
+  assert.equal(pending.headers.getSetCookie().length, 1);
+  const pendingCookie = cookieValue(pending);
+
+  const noCookie = await postAuth('send-verify-otp', { email: details.email });
+  assert.equal(noCookie.status, 404);
+  assert.equal(mail.mock.callCount(), 0);
+
+  const sent = await postAuth('send-verify-otp', { email: details.email }, pendingCookie);
+  assert.equal((await sent.json()).success, true);
+  assert.equal(mail.mock.calls[0].arguments[0].to, details.email);
+  const code = mail.mock.calls[0].arguments[0].text.match(/\b\d{6}\b/)[0];
+  const otpCookie = cookieValue(sent);
+  const wrong = await postAuth('verify-email', {
+    email: details.email, otp: code === '123456' ? '234567' : '123456',
+  }, otpCookie);
+  assert.equal((await wrong.json()).message, 'Invalid OTP');
+
+  now += 5 * 60 * 1000 + 1;
+  const expired = await postAuth('verify-email', { email: details.email, otp: code }, otpCookie);
+  assert.equal((await expired.json()).message, 'OTP expired');
+  assert.equal(create.mock.callCount(), 0);
+
+  const resent = await postAuth('send-verify-otp', { email: details.email }, otpCookie);
+  const latestCode = mail.mock.calls[1].arguments[0].text.match(/\b\d{6}\b/)[0];
+  const latestCookie = cookieValue(resent);
+  const verified = await postAuth('verify-email', { email: details.email, otp: latestCode }, latestCookie);
+  assert.equal((await verified.json()).success, true);
+  assert.ok(verified.headers.getSetCookie().some(cookie => cookie.startsWith('token=')));
+  assert.match(savedCookie(verified), /^pending_signup=;/);
+  assert.equal(create.mock.callCount(), 1);
+  assert.equal(user.isAccountVerified, true);
+  assert.ok(await bcryptjs.compare(details.password, user.password));
+
+  const replay = await postAuth('verify-email', { email: details.email, otp: latestCode }, latestCookie);
+  assert.equal(replay.status, 409);
+  assert.equal(create.mock.callCount(), 1);
+});
 
 test('sign-in and an existing session require email verification', async t => {
   setMailTestEnvironment(t);
