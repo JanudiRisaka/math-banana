@@ -87,19 +87,20 @@ function Header() {
   };
 
   return (
-    <header id="game-header" className="relative flex items-center justify-between mb-8 p-4 rounded-lg bg-white/5 border border-white/10 backdrop-blur-md">
+    <header id="game-header" className="relative mb-8 flex flex-col items-start justify-between gap-3 rounded-lg border border-white/10 bg-white/5 p-3 backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:p-4">
       <button
         onClick={handleLogoClick}
         className="flex items-center space-x-2 hover:opacity-80 transition-opacity"
       >
         <Sparkles className="w-8 h-8 text-yellow-400" />
-        <h1 className="text-3xl font-bold text-white font-serif">Math Banana</h1>
+        <span className="font-serif text-2xl font-bold text-white sm:text-3xl">Math Banana</span>
       </button>
-      <nav className="flex items-center space-x-4">
+      <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-1 sm:gap-4">
         <Button
           variant="ghost"
           size="icon"
           onClick={handleToggleMute}
+          aria-label={isMuted ? "Unmute audio" : "Mute audio"}
           className="text-white hover:text-yellow-400 transition-all duration-300"
         >
           {isMuted ? (
@@ -113,6 +114,7 @@ function Header() {
           size="icon"
           className="text-white hover:text-yellow-400 transition-all duration-300"
           onClick={() => navigate('/help')}
+          aria-label="Help"
         >
           <Info />
         </Button>
@@ -121,6 +123,7 @@ function Header() {
             variant="ghost"
             size="icon"
             onClick={() => navigate('/leaderboard')}
+            aria-label="Leaderboard"
             className="text-white hover:text-yellow-400 transition-all duration-300"
           >
             <Trophy />
@@ -131,7 +134,7 @@ function Header() {
           size="icon"
           onClick={handleShare}
           className="text-white hover:text-yellow-400 transition-all duration-300"
-          title="Share"
+          aria-label="Share"
         >
           <Share2 />
         </Button>
@@ -139,12 +142,13 @@ function Header() {
           <div className="flex items-center space-x-2">
             <button
               onClick={() => navigate('/profile')}
+              aria-label="Your profile"
               className="flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 transition-all duration-300"
             >
               <div className="relative">
                 {renderUserAvatar()}
               </div>
-              <span className="text-white text-sm" key={user?.username}>
+              <span className="hidden max-w-28 truncate text-sm text-white sm:inline" key={user?.username}>
                 {user?.username || 'User'}
               </span>
             </button>
