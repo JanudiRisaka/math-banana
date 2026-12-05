@@ -2,8 +2,7 @@
 including OTP verification and setting a new password.*/
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, X } from "lucide-react";
-import { Sparkles, ArrowLeft, Mail, Loader2, Lock } from 'lucide-react';
+import { ArrowLeft, Check, Eye, EyeOff, Loader2, Lock, Mail, Sparkles, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Layout/Button';
 import { authErrorMessage, emailSchema, newPasswordSchema } from '../components/Auth/authFormValidation';
@@ -19,6 +18,8 @@ export default function ResetPassword() {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const navigate = useNavigate();
   const { sendResetOtp, resetPassword } = useAuth();
 
@@ -162,15 +163,24 @@ export default function ResetPassword() {
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
-                    type="password"
+                    type={showNewPassword ? 'text' : 'password'}
                     id="newPassword"
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400/50"
+                    className="w-full pl-10 pr-12 py-2 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400/50"
                     placeholder="Enter new password"
                     required
                   />
+                  <button
+                    type="button"
+                    aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                    aria-controls="newPassword"
+                    onClick={() => setShowNewPassword(visible => !visible)}
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-gray-300 hover:text-yellow-400 focus-visible:outline focus-visible:outline-yellow-400"
+                  >
+                    {showNewPassword ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
+                  </button>
                 </div>
                 {newPassword && <PasswordStrengthMeter password={newPassword} />}
               </div>
@@ -182,15 +192,24 @@ export default function ResetPassword() {
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
-                    type="password"
+                    type={showConfirmPassword ? 'text' : 'password'}
                     id="confirmPassword"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400/50"
+                    className="w-full pl-10 pr-12 py-2 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400/50"
                     placeholder="Confirm new password"
                     required
                   />
+                  <button
+                    type="button"
+                    aria-label={showConfirmPassword ? 'Hide password confirmation' : 'Show password confirmation'}
+                    aria-controls="confirmPassword"
+                    onClick={() => setShowConfirmPassword(visible => !visible)}
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-gray-300 hover:text-yellow-400 focus-visible:outline focus-visible:outline-yellow-400"
+                  >
+                    {showConfirmPassword ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
+                  </button>
                 </div>
                 {confirmPassword && (
                   <div className="mt-2 text-sm">
