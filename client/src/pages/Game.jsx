@@ -1,17 +1,21 @@
 /* Manages the overall game flow, switching between difficulty selection,
    active gameplay, and game over screens. */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import DifficultySelect from '../components/Game/DifficultySelect';
 import GameBoard from '../components/Game/GameBoard';
 import GameOver from '../components/Game/GameOver';
 import { useGame } from '../context/GameContext';
+import { useAuth } from '../context/AuthContext';
 
 const Game = () => {
   const [gameState, setGameState] = useState('difficulty');
   const [difficulty, setDifficulty] = useState('low');
-  const [finalScore, setFinalScore] = useState(0);
-  const { resetGame, fetchLeaderboard } = useGame();
+  const [completedRound, setCompletedRound] = useState(null);
+  const [saveStatus, setSaveStatus] = useState('idle');
+  const saving = useRef(false);
+  const { resetGame, fetchLeaderboard, saveScore } = useGame();
+  const { isAuthenticated } = useAuth();
 
   useEffect(() => {
     resetGame();
@@ -25,12 +29,29 @@ const Game = () => {
     resetGame();
   }, [resetGame]);
 
+  const saveRound = useCallback(async (round) => {
+    if (saving.current) return;
+    saving.current = true;
+    setSaveStatus('saving');
+    try {
+      await saveScore(round);
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('failed');
+    } finally {
+      saving.current = false;
+    }
+  }, [saveScore]);
+
   const handleGameOver = useCallback((score) => {
-    setFinalScore(score);
+    const round = { score, roundId: crypto.randomUUID(), playedDate: new Date().toISOString() };
+    setCompletedRound(round);
     setGameState('gameOver');
-  }, []);
+    if (isAuthenticated) void saveRound(round);
+  }, [isAuthenticated, saveRound]);
 
   const handleRestart = useCallback(() => {
+    setSaveStatus('idle');
     setGameState('difficulty');
     resetGame();
   }, [resetGame]);
@@ -51,7 +72,12 @@ const Game = () => {
 
       {gameState === 'gameOver' && (
         <motion.div key="gameOver" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <GameOver score={finalScore} onRestart={handleRestart} />
+          <GameOver
+            score={completedRound.score}
+            onRestart={handleRestart}
+            saveStatus={saveStatus}
+            onRetrySave={() => saveRound(completedRound)}
+          />
         </motion.div>
       )}
     </AnimatePresence>

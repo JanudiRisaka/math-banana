@@ -28,12 +28,11 @@ const GameBoard = ({ difficulty, onGameOver }) => {
     lives,
     setLives,
     isGameOver,
-    setIsGameOver,
-    saveScore
+    setIsGameOver
   } = useGame();
 
   // Use the AuthContext
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   // Game state management
   const [currentQuestion, setCurrentQuestion] = useState(null);
@@ -82,23 +81,9 @@ const GameBoard = ({ difficulty, onGameOver }) => {
     finishingRound.current = true;
     clearInterval(timerRef.current);
 
-    const endGame = async () => {
-      try {
-        if (isAuthenticated) {
-          await saveScore(score, lives > 0);
-        }
-      } catch (error) {
-        console.error('Failed to save score:', error);
-      } finally {
-        if (mounted.current) {
-          setIsGameOver(true);
-          onGameOver(score);
-        }
-      }
-    };
-
-    endGame();
-  }, [lives, timeLeft, score, isGameOver, onGameOver, saveScore, setIsGameOver, isAuthenticated]);
+    setIsGameOver(true);
+    onGameOver(score);
+  }, [lives, timeLeft, score, isGameOver, onGameOver, setIsGameOver]);
 
   useEffect(() => {
     if (!canAnswer) return;

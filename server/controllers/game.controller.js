@@ -1,5 +1,6 @@
 // This file handles game data: saving scores, updating streaks, fetching stats, and leaderboard.
 import Game from '../models/game.model.js';
+import GameRound from '../models/gameRound.model.js';
 import mongoose from 'mongoose';
 
 // Helper function to check if two dates are consecutive
@@ -27,90 +28,96 @@ const isConsecutiveDay = (date1, date2) => {
   return diffDays === 1;
 };
 
-// Create or update game data for a user
+function scoreSaved(res, game) {
+  return res.json({
+    success: true,
+    data: {
+      dailyStreak: game.dailyStreak,
+      highScore: game.highScore,
+      lastPlayedDate: game.lastPlayed,
+      lastGameScore: game.lastGameScore,
+      wins: game.wins
+    }
+  });
+}
+
+// Record the round and update the player's statistics in the same transaction.
 export const createGameData = async (req, res) => {
-  const session = await mongoose.startSession();
-  session.startTransaction();
-  try {
-    const userId = req.user.userId;
-    const { score, playedDate } = req.body;
-    const won = score >= 100;
+  const userId = req.user.userId;
+  const { score, playedDate, roundId } = req.body;
+  const playedAt = playedDate ? new Date(playedDate) : new Date();
 
-    if (!mongoose.Types.ObjectId.isValid(userId)) {
-      await session.abortTransaction();
-      return res.status(401).json({ success: false, message: 'Invalid user ID' });
-    }
-
-    const existing = await Game.findOne({ user: userId }).session(session);
-
-    // Get today's date and last played date in consistent format
-    const today = playedDate ? new Date(playedDate) : new Date();
-    const todayString = today.toISOString().split('T')[0];
-
-    let dailyStreak = 1; // Default for new players
-
-    if (existing?.lastPlayed) {
-      const lastPlayed = new Date(existing.lastPlayed);
-      const lastPlayedString = lastPlayed.toISOString().split('T')[0];
-
-      // Check if this is the same day
-      if (todayString === lastPlayedString) {
-        // Same day, keep current streak
-        dailyStreak = existing.dailyStreak;
-      } else if (isConsecutiveDay(lastPlayed, today)) {
-        // New day and consecutive, increment streak
-        dailyStreak = existing.dailyStreak + 1;
-      } else {
-        // Not consecutive, reset streak
-        dailyStreak = 1;
-      }
-    }
-
-    const update = {
-      $set: {
-        highScore: Math.max(existing?.highScore || 0, score),
-        lastPlayed: today,
-        dailyStreak: dailyStreak,
-        lastGameScore: score,
-      },
-      $inc: {
-        gamesPlayed: 1,
-        wins: won ? 1 : 0,
-        totalScore: score
-      }
-    };
-
-    // Best streak logic
-    if (!existing?.bestStreak || dailyStreak > existing.bestStreak) {
-      update.$set.bestStreak = dailyStreak;
-    }
-
-    const result = await Game.findOneAndUpdate(
-      { user: userId },
-      update,
-      { new: true, upsert: true, session }
-    );
-
-    await session.commitTransaction();
-
-    res.status(200).json({
-      success: true,
-      data: {
-        dailyStreak: result.dailyStreak,
-        highScore: result.highScore,
-        lastPlayedDate: result.lastPlayed,
-        lastGameScore: result.lastGameScore,
-        wins: result.wins
-      }
-    });
-
-  } catch (error) {
-    await session.abortTransaction();
-    console.error('Save score error:', error);
-    res.status(500).json({ success: false, message: 'Failed to save score' });
-  } finally {
-    session.endSession();
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    return res.status(401).json({ success: false, message: 'Invalid user ID' });
   }
+  if (!Number.isSafeInteger(score) || score < 0 || !Number.isFinite(playedAt.getTime())) {
+    return res.status(400).json({ success: false, message: 'A valid score and play date are required' });
+  }
+  if (roundId !== undefined && (typeof roundId !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roundId))) {
+    return res.status(400).json({ success: false, message: 'Invalid round ID' });
+  }
+
+  const receiptId = roundId ? `${userId}:${roundId.toLowerCase()}` : null;
+  let session;
+
+  try {
+    if (receiptId) await GameRound.init();
+    session = await mongoose.startSession();
+    const game = await session.withTransaction(async () => {
+      if (receiptId && await GameRound.exists({ _id: receiptId }).session(session)) {
+        return Game.findOne({ user: userId }).session(session);
+      }
+      if (receiptId) await GameRound.create([{ _id: receiptId, user: userId }], { session });
+
+      const existing = await Game.findOne({ user: userId }).session(session);
+      const lastPlayed = existing?.lastPlayed;
+      const isLatest = !lastPlayed || playedAt >= lastPlayed;
+      let dailyStreak = existing?.dailyStreak || 1;
+
+      if (isLatest && lastPlayed && playedAt.toISOString().slice(0, 10) !== lastPlayed.toISOString().slice(0, 10)) {
+        dailyStreak = isConsecutiveDay(lastPlayed, playedAt) ? dailyStreak + 1 : 1;
+      }
+
+      const update = {
+        $set: {
+          highScore: Math.max(existing?.highScore || 0, score),
+          bestStreak: Math.max(existing?.bestStreak || 0, dailyStreak),
+          ...(isLatest && { lastPlayed: playedAt, dailyStreak, lastGameScore: score })
+        },
+        $inc: {
+          gamesPlayed: 1,
+          wins: score >= 100 ? 1 : 0,
+          totalScore: score
+        }
+      };
+
+      // Concurrent first rounds use the same statistics document ID.
+      return Game.findOneAndUpdate(
+        { _id: existing?._id ?? userId, user: userId },
+        update,
+        { new: true, upsert: !existing, session }
+      );
+    });
+    if (game) return scoreSaved(res, game);
+  } catch (error) {
+    // A concurrent request may have committed this round before our insert.
+    if (error.code === 11000 && receiptId) {
+      try {
+        if (await GameRound.exists({ _id: receiptId })) {
+          const game = await Game.findOne({ user: userId });
+          if (game) return scoreSaved(res, game);
+        }
+      } catch (readError) {
+        console.error('Read saved score error:', readError);
+      }
+    }
+    console.error('Save score error:', error);
+  } finally {
+    await session?.endSession();
+  }
+
+  return res.status(500).json({ success: false, message: 'Failed to save score' });
 };
 
 // Get user game statistics

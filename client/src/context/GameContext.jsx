@@ -77,27 +77,21 @@ const resetGame = useCallback(() => {
   }
 }, [isAuthenticated, fetchUserStats]);
 
-  const saveScore = useCallback(async (finalScore, won) => {
+  const saveScore = useCallback(async (round) => {
     if (!isAuthenticated) {
       return Promise.reject(new Error('Not authenticated'));
     }
 
     setIsLoading(true);
     try {
-      // Include the current date in the request to help the server calculate streaks
-      const today = new Date();
-
-      const { data } = await api.post('/api/game/scores', {
-        score: finalScore,
-        playedDate: today
-      });
+      const { data } = await api.post('/api/game/scores', round, { timeout: 10_000 });
 
       if (data.success) {
         // Update state with new values from backend
         setHighScore(data.data.highScore);
         setDailyStreak(data.data.dailyStreak);
-        setLastPlayedDate(today);
-        setLastGameScore(finalScore);
+        setLastPlayedDate(data.data.lastPlayedDate);
+        setLastGameScore(data.data.lastGameScore);
         return data.data;
       } else {
         throw new Error(data.message || 'Failed to save score');

@@ -8,6 +8,7 @@ import app from '../app.js';
 import transporter from '../config/nodemailer.js';
 import User from '../models/user.model.js';
 import Game from '../models/game.model.js';
+import GameRound from '../models/gameRound.model.js';
 
 let server;
 let baseUrl;
@@ -221,6 +222,63 @@ test('a short reset password is rejected before changing the account', async t =
   assert.equal(findUser.mock.callCount(), 0);
 });
 
+test('repeated round saves count once while different rounds update the score', async t => {
+  setMailTestEnvironment(t);
+  const userId = '507f1f77bcf86cd799439011';
+  const submitted = new Set();
+  let game = { _id: userId, gamesPlayed: 0, wins: 0, totalScore: 0 };
+  const transaction = {
+    withTransaction: async run => run(),
+    endSession: async () => {},
+  };
+  t.mock.method(User, 'exists', async () => ({ _id: userId }));
+  t.mock.method(mongoose, 'startSession', async () => transaction);
+  t.mock.method(GameRound, 'init', async () => {});
+  t.mock.method(GameRound, 'exists', ({ _id }) => ({
+    session: async session => {
+      assert.equal(session, transaction);
+      return submitted.has(_id);
+    }
+  }));
+  t.mock.method(GameRound, 'create', async ([receipt], { session }) => {
+    assert.equal(session, transaction);
+    assert.equal(receipt.user, userId);
+    submitted.add(receipt._id);
+  });
+  t.mock.method(Game, 'findOne', () => ({ session: async () => game }));
+  const update = t.mock.method(Game, 'findOneAndUpdate', async (filter, changes, options) => {
+    assert.deepEqual(filter, { user: userId, _id: userId });
+    assert.equal(options.session, transaction);
+    game = {
+      ...game, ...changes.$set,
+      gamesPlayed: game.gamesPlayed + changes.$inc.gamesPlayed,
+      wins: game.wins + changes.$inc.wins,
+      totalScore: game.totalScore + changes.$inc.totalScore,
+    };
+    return game;
+  });
+
+  const cookie = jwt.sign({ userId }, process.env.JWT_SECRET);
+  const saveRound = round => fetch(`${baseUrl}/api/game/scores`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: `token=${cookie}` },
+    body: JSON.stringify(round),
+  });
+  const firstRound = { roundId: '79d565b8-1249-4477-b318-abf60790865f', score: 150 };
+  const first = await saveRound(firstRound);
+  assert.equal(first.status, 200);
+  const retry = await saveRound(firstRound);
+  assert.deepEqual(await retry.json(), await first.json());
+  assert.equal(update.mock.callCount(), 1);
+  assert.equal(game.gamesPlayed, 1);
+
+  const second = await saveRound({ roundId: 'adf53809-de27-44b2-8ed3-156b207451b4', score: 200 });
+  assert.equal((await second.json()).data.highScore, 200);
+  assert.equal(update.mock.callCount(), 2);
+  assert.equal(game.gamesPlayed, 2);
+  assert.equal(game.totalScore, 350);
+});
+
 test('deleting an account clears the sign-in cookie after the transaction commits', async t => {
   setMailTestEnvironment(t);
   const previousEnv = process.env.NODE_ENV;
@@ -248,6 +306,10 @@ test('deleting an account clears the sign-in cookie after the transaction commit
     assert.deepEqual(filter, { user: userId });
     assert.equal(options.session, transaction);
     return { deletedCount: 2 };
+  });
+  t.mock.method(GameRound, 'deleteMany', async (filter, options) => {
+    assert.deepEqual(filter, { user: userId });
+    assert.equal(options.session, transaction);
   });
   t.mock.method(User, 'findByIdAndDelete', async (id, options) => {
     assert.equal(id, userId);
