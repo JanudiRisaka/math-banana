@@ -6,6 +6,10 @@ Math Banana is a browser game where players solve timed arithmetic puzzles, earn
 
 [![Math Banana home page with the Start Adventure button](docs/screenshots/home.webp)](docs/SCREENSHOTS.md#home)
 
+## Demo video
+
+[Watch the Math Banana demo on YouTube](https://youtu.be/XH1LsUmkG2Q)
+
 ## What to review
 
 | Start here | What you can see |
