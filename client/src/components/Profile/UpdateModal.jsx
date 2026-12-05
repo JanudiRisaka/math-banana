@@ -1,8 +1,7 @@
 // Provides a modal interface for updating user profile details like username and avatar
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../Layout/Button';
 import { ArrowLeft, Sparkles } from 'lucide-react';
-import { motion } from 'framer-motion';
 import AvatarSelector from './AvatarSelector';
 
 const UpdateModal = ({
@@ -15,6 +14,15 @@ const UpdateModal = ({
   const [newUsername, setNewUsername] = useState(currentUsername || '');
   const [newAvatar, setNewAvatar] = useState(currentAvatar || '');
   const [view, setView] = useState('main'); // main or avatar
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!showModal) return;
+
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [showModal]);
 
   if (!showModal) return null;
 
@@ -37,7 +45,7 @@ const UpdateModal = ({
 
       // Only include non-empty fields
       const filteredData = Object.fromEntries(
-        Object.entries(updateData).filter(([_, v]) => v !== undefined)
+        Object.entries(updateData).filter(([, value]) => value !== undefined)
       );
 
       await onUpdate(filteredData);
@@ -47,12 +55,13 @@ const UpdateModal = ({
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative bg-[#001B3D] p-8 rounded-lg w-full max-w-md border border-white/10 shadow-xl"
-      >
+    <dialog
+      ref={dialogRef}
+      aria-label={view === 'main' ? 'Update Profile' : 'Change Avatar'}
+      onCancel={onCancel}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg bg-transparent p-0 backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm"
+    >
+      <div className="relative w-full rounded-lg border border-white/15 bg-[#001B3D] p-5 text-white shadow-xl sm:p-8">
         {view === 'avatar' && (
           <Button
             variant="ghost"
@@ -65,10 +74,8 @@ const UpdateModal = ({
         )}
 
         <div className="flex items-center justify-center my-8">
-          <button className="flex items-center space-x-2 hover:opacity-80 transition-opacity">
-            <Sparkles className="w-8 h-8 text-yellow-400" />
-            <h1 className="text-3xl font-bold text-white font-serif">Math Banana</h1>
-          </button>
+          <Sparkles aria-hidden="true" className="mr-2 h-7 w-7 text-yellow-400" />
+          <p className="font-serif text-2xl font-bold text-white sm:text-3xl">Math Banana</p>
         </div>
 
         {view === 'main' ? (
@@ -106,9 +113,9 @@ const UpdateModal = ({
                     }}
                   />
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     onClick={() => setView('avatar')}
-                    className="bg-sky-500 hover:bg-sky-700"
+                    className="border border-white/20 text-white"
                   >
                     Change Avatar
                   </Button>
@@ -116,7 +123,7 @@ const UpdateModal = ({
               </div>
             </div>
 
-            <div className="flex justify-center space-x-4 mt-6">
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
               <Button
                 variant="ghost"
                 className="text-white hover:text-yellow-400"
@@ -125,8 +132,7 @@ const UpdateModal = ({
                 Cancel
               </Button>
               <Button
-                variant="primary"
-                className="focus:outline-none text-white bg-yellow-400 hover:bg-yellow-500 focus:ring-4 focus:ring-yellow-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 dark:focus:ring-yellow-900"
+                variant="fantasy"
                 onClick={handleUpdate}
               >
                 Update Profile
@@ -140,8 +146,8 @@ const UpdateModal = ({
             onCancel={() => setView('main')}
           />
         )}
-      </motion.div>
-    </div>
+      </div>
+    </dialog>
   );
 };
 
