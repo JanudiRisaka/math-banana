@@ -7,7 +7,7 @@ function Footer() {
         <footer className="w-full py-6 px-4 bg-white/5 border-t border-white/10 backdrop-blur-md rounded-xl">
             <div className="container mx-auto flex flex-col md:flex-row justify-between items-center">
                 <div className="text-white text-sm mb-4 md:mb-0">
-                    &copy; 2025 Janudi Risaka || 2433193
+                    &copy; 2025 Janudi Risaka
                 </div>
 
                 <div className="flex space-x-4 items-center">
