@@ -3,9 +3,11 @@ import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import app from '../app.js';
 import transporter from '../config/nodemailer.js';
 import User from '../models/user.model.js';
+import Game from '../models/game.model.js';
 
 let server;
 let baseUrl;
@@ -217,6 +219,68 @@ test('a short reset password is rejected before changing the account', async t =
   assert.equal(response.status, 400);
   assert.equal((await response.json()).message, 'Use at least 8 characters for your password.');
   assert.equal(findUser.mock.callCount(), 0);
+});
+
+test('deleting an account clears the sign-in cookie after the transaction commits', async t => {
+  setMailTestEnvironment(t);
+  const previousEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  t.after(() => {
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  });
+
+  const email = 'player@example.com';
+  const password = 'TestPassword123';
+  const userId = '507f1f77bcf86cd799439011';
+  const user = { _id: userId, password: await bcryptjs.hash(password, 4), isAccountVerified: true };
+  const operations = [];
+  const transaction = {
+    startTransaction: () => operations.push('start'),
+    commitTransaction: async () => operations.push('commit'),
+    abortTransaction: async () => operations.push('abort'),
+    endSession: () => operations.push('end'),
+  };
+  t.mock.method(User, 'findOne', async () => user);
+  t.mock.method(User, 'exists', async () => ({ _id: userId }));
+  t.mock.method(mongoose, 'startSession', async () => transaction);
+  const deleteGames = t.mock.method(Game, 'deleteMany', async (filter, options) => {
+    assert.deepEqual(filter, { user: userId });
+    assert.equal(options.session, transaction);
+    return { deletedCount: 2 };
+  });
+  t.mock.method(User, 'findByIdAndDelete', async (id, options) => {
+    assert.equal(id, userId);
+    assert.equal(options.session, transaction);
+    return user;
+  });
+
+  const signedIn = await postAuth('signin', { email, password });
+  const signInCookie = signedIn.headers.get('set-cookie');
+  assert.match(signInCookie, /^token=/);
+  const deleteAccount = () => fetch(`${baseUrl}/api/user/profile`, {
+    method: 'DELETE',
+    headers: { Cookie: signInCookie.split(';')[0] },
+  });
+
+  const deleted = await deleteAccount();
+  assert.equal(deleted.status, 200);
+  assert.equal((await deleted.json()).deletedGames, 2);
+  assert.deepEqual(operations, ['start', 'commit', 'end']);
+  const cookies = deleted.headers.getSetCookie();
+  assert.equal(cookies.length, 1);
+  assert.match(cookies[0], /^token=;.*Expires=Thu, 01 Jan 1970/);
+  for (const attribute of ['Path=/', 'HttpOnly', 'Secure', 'SameSite=None']) {
+    assert.ok(signInCookie.split('; ').includes(attribute));
+    assert.ok(cookies[0].split('; ').includes(attribute));
+  }
+
+  operations.length = 0;
+  deleteGames.mock.mockImplementation(async () => { throw new Error('Simulated transaction failure'); });
+  const failed = await deleteAccount();
+  assert.equal(failed.status, 500);
+  assert.deepEqual(operations, ['start', 'abort', 'end']);
+  assert.deepEqual(failed.headers.getSetCookie(), []);
 });
 
 test('a welcome email failure does not undo verification or allow OTP reuse', async t => {

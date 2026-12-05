@@ -3,19 +3,18 @@ import React, { useState } from 'react';
 import { Button } from '../Layout/Button';
 import { motion } from 'framer-motion';
 import { Sparkles, AlertTriangle, Loader } from 'lucide-react';
-import toast from 'react-hot-toast';
 
 const DeleteModal = ({ showModal, onCancel, onDelete }) => {
   const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState('');
 
   const handleDelete = async () => {
     setIsDeleting(true);
+    setError('');
     try {
       await onDelete();
-      // The redirect will be handled by the parent component
     } catch (error) {
-      console.error('Error during account deletion:', error);
-      toast.error('Failed to delete account. Please try again.');
+      setError(error.message || 'Could not delete your account. Please try again.');
       setIsDeleting(false);
     }
   };
@@ -48,6 +47,10 @@ const DeleteModal = ({ showModal, onCancel, onDelete }) => {
               This will also delete all your game progress and statistics.
             </p>
           </div>
+
+          {error && (
+            <p role="alert" className="text-center text-red-300">{error}</p>
+          )}
 
           <div className="flex justify-center space-x-4 mt-6">
             <Button

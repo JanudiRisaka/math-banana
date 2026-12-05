@@ -79,16 +79,11 @@ export function UserProvider({ children }) {
   };
 
   const deleteAccount = async () => {
-    setLoading(true);
-    try {
-      await api.delete('/api/user/profile');
-      clearUserData();
-      return true;
-    } catch (err) {
-      throw new Error(err.message || 'Account deletion failed');
-    } finally {
-      setLoading(false);
+    const { data } = await api.delete('/api/user/profile');
+    if (!data?.success) {
+      throw new Error(data?.message || 'Could not delete your account. Please try again.');
     }
+    clearUserData();
   };
 
   const clearUserData = () => {

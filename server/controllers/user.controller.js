@@ -4,6 +4,7 @@ import Game from '../models/game.model.js';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import { clearSessionCookie } from '../utils/sessionCookie.js';
 
 dotenv.config();
 
@@ -241,20 +242,8 @@ export const deleteUser = async (req, res) => {
       await session.commitTransaction();
       session.endSession();
 
-      // Clear authentication cookie
-      res.clearCookie("jwt", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
-      });
-
-      res.status(200)
-      .clearCookie("jwt", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
-      })
-      .json({
+      clearSessionCookie(res);
+      return res.status(200).json({
         success: true,
         message: 'Account and all game data deleted successfully',
         deletedGames: gameDeleteResult.deletedCount

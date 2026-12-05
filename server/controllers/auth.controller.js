@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import bcryptjs from "bcryptjs";
 import { sendEmail } from '../config/nodemailer.js';
+import { clearSessionCookie, setSessionCookie } from '../utils/sessionCookie.js';
 import { clearPendingSignup, getPendingSignup, setPendingSignup } from '../utils/pendingSignup.js';
 import { error } from 'console';
 
@@ -161,12 +162,7 @@ export const signin = async (req, res) => {
 	);
 
 	 // Set token in a secure cookie
-	res.cookie('token', token, {
-		httpOnly: true,
-		secure: process.env.NODE_ENV === 'production',
-		sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-		maxAge: 7 * 24 * 60 * 60 * 1000
-	});
+	setSessionCookie(res, token);
 
 		res.json({success: true});
 
@@ -180,11 +176,7 @@ export const signin = async (req, res) => {
 export const logout = async (req, res) => {
 	try {
 		// Clear authentication cookie
-		res.clearCookie('token' ,  {
-			httpOnly: true,
-			secure: process.env.NODE_ENV === 'production',
-			sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-		});
+		clearSessionCookie(res);
 
 		return res.json({ success: true, message: "Logged out successfully" });
 
@@ -243,12 +235,7 @@ export const sendVerifyOtp = async (req, res) => {
 
 function finishVerification(res, user) {
 	const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '7h' });
-	res.cookie('token', token, {
-		httpOnly: true,
-		secure: process.env.NODE_ENV === 'production',
-		sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
-		maxAge: 7 * 24 * 60 * 60 * 1000
-	});
+	setSessionCookie(res, token);
 	clearPendingSignup(res);
 	res.json({
 		success: true,

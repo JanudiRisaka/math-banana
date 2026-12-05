@@ -85,13 +85,9 @@ const Profile = () => {
   };
 
   const handleDeleteAccount = async () => {
-    try {
-      await deleteAccount();
-      clearSession();
-      navigate('/signup');
-    } catch (err) {
-      setFetchError(err.message || 'Could not delete your account.');
-    }
+    await deleteAccount();
+    clearSession();
+    navigate('/signin', { replace: true });
   };
 
   return (

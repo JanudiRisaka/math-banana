@@ -2,9 +2,10 @@
 import jwt from "jsonwebtoken";
 import 'dotenv/config';
 import User from '../models/user.model.js';
+import { SESSION_COOKIE_NAME } from '../utils/sessionCookie.js';
 
 const userAuth = async (req, res, next) => {
-    const {token} = req.cookies;
+    const token = req.cookies[SESSION_COOKIE_NAME];
 
      // Check if token exists
     if (!token) {
