@@ -10,15 +10,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, Timer, Trophy } from 'lucide-react';
 import { fetchPuzzle } from './fetchPuzzle';
+import { difficulties } from './difficulty';
 import { Button } from '../Layout/Button';
 import { useGame } from '../../context/GameContext';
 import { useAuth } from '../../context/AuthContext'; // Import AuthContext
-
-const DIFFICULTY_SETTINGS = {
-  low: { time: 60, multiplier: 1 },
-  medium: { time: 45, multiplier: 1.5 },
-  hard: { time: 30, multiplier: 2 },
-};
 
 const GameBoard = ({ difficulty, onGameOver }) => {
   // Context usage demonstrates low coupling
@@ -36,7 +31,7 @@ const GameBoard = ({ difficulty, onGameOver }) => {
 
   // Game state management
   const [currentQuestion, setCurrentQuestion] = useState(null);
-  const [timeLeft, setTimeLeft] = useState(DIFFICULTY_SETTINGS[difficulty].time);
+  const [timeLeft, setTimeLeft] = useState(difficulties[difficulty].seconds);
   const [answer, setAnswer] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -121,7 +116,7 @@ const GameBoard = ({ difficulty, onGameOver }) => {
     const isCorrect = Number(answer) === currentQuestion.solution;
     try {
       if (isCorrect) {
-        const points = Math.floor(100 * DIFFICULTY_SETTINGS[difficulty].multiplier);
+        const points = difficulties[difficulty].points;
         setScore(prev => prev + points);
         setAnswer('');
         await fetchNewQuestion();
