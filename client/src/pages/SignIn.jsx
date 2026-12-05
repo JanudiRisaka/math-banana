@@ -93,6 +93,7 @@ export default function SignIn() {
 
           {error && (
             <motion.div
+              role="alert"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-center"

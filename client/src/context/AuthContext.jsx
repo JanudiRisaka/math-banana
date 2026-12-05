@@ -184,13 +184,11 @@ export function AuthProvider({ children }) {
 
         const data = await handleResponse(response, '/api/auth/signin');
 
-        if (!response.ok) {
+        if (!response.ok || !data.success) {
           throw new Error(data.message || 'Authentication failed');
         }
 
-        // Get user data after successful authentication
         const userData = await fetchUserData();
-        // Remove this line: navigate('/'); - it's undefined here
         return { success: true, user: userData };
       } catch (err) {
         setError(err.message);

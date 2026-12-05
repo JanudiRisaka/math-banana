@@ -10,7 +10,7 @@ const EmailVerify = () => {
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
-  const [sendError, setSendError] = useState('');
+  const [formError, setFormError] = useState('');
   const [timeLeft, setTimeLeft] = useState(0);
   const { sendVerificationOtp, verifyEmail } = useAuth();
   const location = useLocation();
@@ -32,7 +32,7 @@ const EmailVerify = () => {
     event.preventDefault();
     if (isSending || isVerifying || timeLeft > 0) return;
     setIsSending(true);
-    setSendError('');
+    setFormError('');
 
     try {
       await sendVerificationOtp(email);
@@ -40,7 +40,7 @@ const EmailVerify = () => {
       setIsOtpSent(true);
       setTimeLeft(60);
     } catch (error) {
-      setSendError(error.message || 'Failed to send OTP');
+      setFormError(error.message || 'Failed to send OTP');
     } finally {
       setIsSending(false);
     }
@@ -50,6 +50,7 @@ const EmailVerify = () => {
     e.preventDefault();
     if (isSending || isVerifying || otp.length !== 6) return;
     setIsVerifying(true);
+    setFormError('');
     try {
       const data = await verifyEmail(email, otp);
 
@@ -59,12 +60,12 @@ const EmailVerify = () => {
         navigate('/');
         window.location.reload();
       } else {
-        toast.error(data.message || 'Verification failed');
+        setFormError(data.message || 'Verification failed');
       }
 
     } catch (error) {
       console.error('Verification error:', error);
-      toast.error(error.message || 'Verification failed');
+      setFormError(error.message || 'Verification failed');
     } finally {
       setIsVerifying(false);
     }
@@ -98,7 +99,7 @@ const EmailVerify = () => {
             </div>
           )}
 
-          {sendError && <p role="alert" className="text-sm text-red-300">{sendError}</p>}
+          {formError && <p role="alert" className="text-sm text-red-300">{formError}</p>}
 
           {isOtpSent && (
             <>
