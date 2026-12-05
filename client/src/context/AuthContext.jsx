@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const AuthContext = createContext();
@@ -26,6 +26,11 @@ export function AuthProvider({ children }) {
     localStorage.setItem('user', JSON.stringify(newUserData));
   };
 
+  const clearSession = useCallback(() => {
+    setUser(null);
+    localStorage.removeItem('user');
+  }, []);
+
   const checkServerHealth = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/health`);
@@ -41,8 +46,13 @@ export function AuthProvider({ children }) {
         credentials: 'include'
       });
 
+      if ([401, 403, 404].includes(userResponse.status)) {
+        clearSession();
+        return null;
+      }
       if (!userResponse.ok) {
-        throw new Error('Failed to fetch user data');
+        const failure = await handleResponse(userResponse, '/api/user/data');
+        throw new Error(failure.message || `User data request failed (${userResponse.status})`);
       }
 
       const userData = await handleResponse(userResponse, '/api/user/data');
@@ -80,33 +90,6 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Verify authentication status on initial load
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        await checkServerHealth();
-        const response = await fetch(`${API_BASE_URL}/api/auth/is-auth`, {
-          credentials: 'include'
-        });
-
-        if (response.ok) {
-          await fetchUserData();
-        } else {
-          // Clear user data if not authenticated
-          setUser(null);
-          localStorage.removeItem('user');
-        }
-      } catch (error) {
-        console.error('Auth check error:', error);
-        setError(error.message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, []);
-
   const authActions = {
     checkAuthStatus: async () => {
       setIsLoading(true);
@@ -117,29 +100,18 @@ export function AuthProvider({ children }) {
           credentials: 'include'
         });
 
-        if (!response.ok) {
-          setUser(null);
-          localStorage.removeItem('user');
-          return { isAuthenticated: false };
-        }
-
-        const data = await handleResponse(response, '/api/auth/is-auth');
-
-        if (data.success) {
-          // Only fetch user data if we don't have it already
-          if (!user) {
+        if (response.ok) {
+          const data = await handleResponse(response, '/api/auth/is-auth');
+          if (data.success) {
             const userData = await fetchUserData();
-            return { isAuthenticated: true, user: userData };
+            if (userData) return { isAuthenticated: true, user: userData };
           }
-
-          return { isAuthenticated: true, user };
         }
 
-        setUser(null);
-        localStorage.removeItem('user');
+        clearSession();
         return { isAuthenticated: false };
       } catch (error) {
-        console.error('Auth check error:', error);
+        clearSession();
         setError(error.message);
         return { isAuthenticated: false };
       } finally {
@@ -301,6 +273,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         updateUser,
+        clearSession,
         isAuthenticated: !!user,
         isLoading,
         error,

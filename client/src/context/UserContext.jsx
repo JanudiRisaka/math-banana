@@ -1,51 +1,43 @@
 // Manages global user profile state and statistics, providing functions to fetch and update user data.
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useState } from 'react';
 import axios from 'axios';
 
 const UserContext = createContext();
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+  withCredentials: true
+});
+
+api.interceptors.response.use(undefined, error => Promise.reject(
+  Object.assign(new Error(error.response?.data?.message || error.message), { status: error.response?.status })
+));
 
 export function UserProvider({ children }) {
   const [userProfile, setUserProfile] = useState(null);
   const [userStats, setUserStats] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
 
-  // Axios instance with default configuration
-  const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL,
-    withCredentials: true,
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
-    }
-  });
-
-  // Response interceptor for consistent error handling
-  api.interceptors.response.use(
-    response => response,
-    error => {
-      const message = error.response?.data?.message || error.message;
-      setError(message);
-      return Promise.reject(message);
-    }
-  );
-
-  const fetchUserProfile = async (forceRefresh = false) => {
-    if (!forceRefresh && userProfile) return { user: userProfile, stats: userStats };
-
+  const fetchUserProfile = useCallback(async (signal) => {
     setLoading(true);
+    setUserProfile(null);
+    setUserStats(null);
     try {
-      const { data } = await api.get('/api/user/profile');
+      const { data } = await api.get('/api/user/profile', { signal });
+      if (!data.success) {
+        throw Object.assign(new Error(data.message || 'Please sign in again.'), { status: 401 });
+      }
+      if (signal?.aborted) return;
       setUserProfile(data.user);
       setUserStats(data.stats);
-      setError(null);
       return data;
-    } catch (err) {
-      throw new Error(err.message || 'Failed to fetch profile');
+    } catch (error) {
+      if (signal?.aborted) return;
+      throw error;
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, []);
 
   const validateAvatarUrl = (url) => {
     try {
@@ -111,7 +103,6 @@ export function UserProvider({ children }) {
     userProfile,
     userStats,
     loading,
-    error,
     fetchUserProfile,
     updateProfile: updateProfileData,
     updateAvatar,
