@@ -1,6 +1,6 @@
 # Math Banana manual test cases
 
-Use the [local setup instructions](../README.md#run-locally) and the [screen gallery](../docs/SCREENSHOTS.md) as a guide. For account and gameplay cases, use a test database, a test email inbox, and a verified test account. Use a fresh private window for signed-out cases. Run each case separately and record the browser, commit, and actual result.
+Use the [local setup instructions](../docs/GETTING-STARTED.md) and the [screen gallery](../docs/SCREENSHOTS.md) as a guide. For account and gameplay cases, use a test database, a test email inbox, and a verified test account. Use a fresh private window for signed-out cases. Run each case separately and record the browser, commit, and actual result.
 
 ## Smoke tests
 

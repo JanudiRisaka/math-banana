@@ -11,7 +11,7 @@ npm --prefix client ci
 npm --prefix client run dev
 ```
 
-The example environment uses the backend on port 5000. Start the [Express backend](../README.md#run-locally) in another terminal for sign-in, email codes, profiles, and saved scores.
+The example environment uses the backend on port 5000. Start the [Express backend](../docs/GETTING-STARTED.md#full-app) in another terminal for sign-in, email codes, profiles, and saved scores.
 
 ## Routes
 
