@@ -194,6 +194,31 @@ test('sign-in and an existing session require email verification', async t => {
   assert.equal((await (await checkSession()).json()).success, true);
 });
 
+test('sign-in shows the same error for a wrong password and an unknown email', async t => {
+  const email = 'player@example.com';
+  const password = await bcryptjs.hash('CorrectPassword123', 4);
+  t.mock.method(User, 'findOne', async query => query.email === email ? { password } : null);
+
+  for (const address of [email, 'unknown@example.com']) {
+    const response = await postAuth('signin', { email: address, password: 'wrong' });
+    assert.deepEqual(await response.json(), {
+      success: false,
+      message: 'Incorrect email or password. Check your details and try again.',
+    });
+    assert.equal(response.headers.get('set-cookie'), null);
+  }
+});
+
+test('a short reset password is rejected before changing the account', async t => {
+  const findUser = t.mock.method(User, 'findOne', async () => null);
+  const response = await postAuth('reset-password', {
+    email: 'player@example.com', otp: '123456', newPassword: 'short',
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).message, 'Use at least 8 characters for your password.');
+  assert.equal(findUser.mock.callCount(), 0);
+});
+
 test('a welcome email failure does not undo verification or allow OTP reuse', async t => {
   setMailTestEnvironment(t);
   const user = {

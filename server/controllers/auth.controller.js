@@ -120,7 +120,7 @@ export const signin = async (req, res) => {
 	const { email, password } = req.body;
 
 	// Validate required fields
-	if (!email || !password){
+	if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
 		return res.json({
 			success: false,
 			message: 'Email and password are required'
@@ -134,7 +134,7 @@ export const signin = async (req, res) => {
 		if (!user) {
 			return res.json({
 				success: false,
-				message: "Invalid email"
+				message: 'Incorrect email or password. Check your details and try again.'
 			});
 		}
 
@@ -142,7 +142,7 @@ export const signin = async (req, res) => {
 		const isPasswordMatch = await bcryptjs.compare(password, user.password);
 
 		if (!isPasswordMatch) {
-			return res.json({ success: false, message: "Invalid password" });
+			return res.json({ success: false, message: 'Incorrect email or password. Check your details and try again.' });
 		}
 
 		if (!user.isAccountVerified) {
@@ -171,7 +171,8 @@ export const signin = async (req, res) => {
 		res.json({success: true});
 
 	} catch (error) {
-		res.status(400).json({ success: false, message: error.message });
+		console.error('Sign-in failed:', error.name, error.cause?.code || error.code || '');
+		return res.status(500).json({ success: false, message: 'Could not sign in. Please try again.' });
 	}
 };
 
@@ -376,6 +377,10 @@ export const resetPassword = async (req, res) => {
 
 	if (typeof email !== 'string' || !email.trim() || typeof otp !== 'string' || !/^\d{6}$/.test(otp) || typeof newPassword !== 'string' || !newPassword) {
 		return res.json({ success: false, message: 'Email, OTP, and new password are required' });
+	}
+
+	if (newPassword.length < 8) {
+		return res.status(400).json({ success: false, message: 'Use at least 8 characters for your password.' });
 	}
 
 	try {

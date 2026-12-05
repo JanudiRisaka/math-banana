@@ -7,14 +7,15 @@
   import { useAuth } from '../context/AuthContext';
   import PasswordStrengthMeter from '../components/Auth/PasswordStrengthMeter';
   import { z } from 'zod';
+  import { authErrorMessage, emailSchema, newPasswordSchema } from '../components/Auth/authFormValidation';
 
   const signUpSchema = z.object({
-    username: z.string().min(3, 'Username must be at least 3 characters'),
-    email: z.string().email('Invalid email address'),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
-    confirmPassword: z.string().min(8, 'Confirm Password must be at least 8 characters')
+    username: z.string().min(3, 'Use at least 3 characters for your username.').max(30, 'Use 30 characters or fewer for your username.'),
+    email: emailSchema,
+    password: newPasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your password.')
   }).refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: 'Passwords do not match.',
     path: ["confirmPassword"],
   });
 
@@ -75,8 +76,7 @@ const handleSubmit = async (e) => {
     });
 
   } catch (err) {
-    console.error('Signup error caught:', err);
-    setError(err instanceof z.ZodError ? err.issues[0].message : err.message);
+    setError(authErrorMessage(err, 'Could not start signup. Please try again.'));
   } finally {
     setLoading(false);
   }
@@ -123,7 +123,7 @@ const handleSubmit = async (e) => {
               className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-center"
             >
               <p role="alert">{error}</p>
-              {formData.email && (
+              {formData.email && error === 'An account already exists for this email.' && (
                 <Link
                   to="/verify-email"
                   state={{ email: formData.email.trim().toLowerCase() }}
@@ -135,7 +135,7 @@ const handleSubmit = async (e) => {
             </motion.div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} onChange={() => setError('')} className="space-y-4">
             <div>
               <label htmlFor="username" className="block text-sm font-medium text-gray-300 mb-1">
                 Username
@@ -259,7 +259,7 @@ const handleSubmit = async (e) => {
               type="submit"
               variant="fantasy"
               className="w-full py-2 flex items-center justify-center"
-              disabled={loading || !acceptedTerms}
+              disabled={loading}
             >
               {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />

@@ -15,8 +15,7 @@ export function AuthProvider({ children }) {
   const handleResponse = async (response, endpoint) => {
     const contentType = response.headers.get('content-type');
     if (!contentType?.includes('application/json')) {
-      const text = await response.text();
-      throw new Error(`Invalid response from ${endpoint}: ${text.slice(0, 100)}`);
+      throw new SyntaxError(`Invalid response from ${endpoint}`);
     }
     return response.json();
   };
@@ -218,7 +217,6 @@ export function AuthProvider({ children }) {
           credentials: 'include'
         });
         const data = await response.json();
-        console.log('Verify-email API response:', data);
 
         if (!response.ok) {
           throw new Error(data.message || 'Verification failed');

@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { OtpInput } from '../components/Auth/OtpInput';
-import toast from 'react-hot-toast';
+import { authErrorMessage, emailSchema } from '../components/Auth/authFormValidation';
 
 const EmailVerify = () => {
   const [otp, setOtp] = useState('');
@@ -35,12 +35,14 @@ const EmailVerify = () => {
     setFormError('');
 
     try {
-      await sendVerificationOtp(email);
+      const address = emailSchema.parse(email.trim());
+      await sendVerificationOtp(address);
+      setEmail(address);
       setOtp('');
       setIsOtpSent(true);
       setTimeLeft(60);
     } catch (error) {
-      setFormError(error.message || 'Failed to send OTP');
+      setFormError(authErrorMessage(error, 'Could not send the verification code. Please try again.'));
     } finally {
       setIsSending(false);
     }
@@ -48,24 +50,25 @@ const EmailVerify = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSending || isVerifying || otp.length !== 6) return;
+    if (isSending || isVerifying) return;
+    if (otp.length !== 6) {
+      setFormError('Enter the six-digit code from your email.');
+      return;
+    }
     setIsVerifying(true);
     setFormError('');
     try {
       const data = await verifyEmail(email, otp);
 
       if (data.success) {
-        toast.success('Email verified successfully!');
-
         navigate('/');
         window.location.reload();
       } else {
-        setFormError(data.message || 'Verification failed');
+        setFormError(authErrorMessage(data.message, 'Could not verify your email. Please try again.'));
       }
 
     } catch (error) {
-      console.error('Verification error:', error);
-      setFormError(error.message || 'Verification failed');
+      setFormError(authErrorMessage(error, 'Could not verify your email. Please try again.'));
     } finally {
       setIsVerifying(false);
     }
@@ -81,7 +84,7 @@ const EmailVerify = () => {
           Verify your email to finish signing up.
         </p>
 
-        <form onSubmit={isOtpSent ? handleSubmit : handleSendOtp} className="space-y-6">
+        <form noValidate onSubmit={isOtpSent ? handleSubmit : handleSendOtp} onChange={() => setFormError('')} className="space-y-6">
           {isOtpSent ? (
             <p role="status" className="text-sm text-green-300">Check your inbox at {email} for the verification code.</p>
           ) : (
@@ -109,7 +112,7 @@ const EmailVerify = () => {
               <OtpInput value={otp} onChange={setOtp} />
               <button
                 type="submit"
-                disabled={isVerifying || isSending || otp.length !== 6}
+                disabled={isVerifying || isSending}
                 className="w-full py-3 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg disabled:opacity-50"
               >
                 {isVerifying ? 'Verifying...' : 'Submit OTP'}

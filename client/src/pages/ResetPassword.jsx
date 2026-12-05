@@ -6,13 +6,10 @@ import { Check, X } from "lucide-react";
 import { Sparkles, ArrowLeft, Mail, Loader2, Lock } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Layout/Button';
-import { z } from 'zod';
-import toast from 'react-hot-toast';
+import { authErrorMessage, emailSchema, newPasswordSchema } from '../components/Auth/authFormValidation';
 import { useAuth } from '../context/AuthContext';
 import { OtpInput } from '../components/Auth/OtpInput';
 import PasswordStrengthMeter from '../components/Auth/PasswordStrengthMeter';
-
-const emailSchema = z.string().email('Please enter a valid email address');
 
 export default function ResetPassword() {
   const [email, setEmail] = useState('');
@@ -39,16 +36,14 @@ export default function ResetPassword() {
       const response = await sendResetOtp(address);
 
       if (response.success) {
-        toast.success('Verification code sent to your email');
         setEmail(address);
         setOtp('');
         setOtpSent(true);
       } else {
-        setError(response.message || 'Failed to send verification code');
-        toast.error(response.message || 'Failed to send verification code');
+        setError(authErrorMessage(response.message, 'Could not send the verification code. Please try again.'));
       }
     } catch (err) {
-      setError(err instanceof z.ZodError ? err.issues[0].message : err.message);
+      setError(authErrorMessage(err, 'Could not send the verification code. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -56,26 +51,32 @@ export default function ResetPassword() {
 
   const handlePasswordReset = async (e) => {
     e.preventDefault();
-    setIsLoading(true);
     setError('');
 
+    if (otp.length !== 6) {
+      setError('Enter the six-digit code from your email.');
+      return;
+    }
+    const password = newPasswordSchema.safeParse(newPassword);
+    if (!password.success) {
+      setError(authErrorMessage(password.error));
+      return;
+    }
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match');
-      setIsLoading(false);
+      setError('Passwords do not match.');
       return;
     }
 
+    setIsLoading(true);
     try {
       const response = await resetPassword(email, otp, newPassword);
       if (response.success) {
-        toast.success('Password reset successfully!');
         navigate('/signin');
       } else {
-        setError(response.message || 'Password reset failed');
-        toast.error(response.message || 'Password reset failed');
+        setError(authErrorMessage(response.message, 'Could not reset your password. Please try again.'));
       }
     } catch (err) {
-      setError(err.message || 'Password reset failed');
+      setError(authErrorMessage(err, 'Could not reset your password. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -115,7 +116,7 @@ export default function ResetPassword() {
         </h2>
         <p className="text-center text-gray-300 mb-8">
           {otpSent
-            ? 'Enter the verification code and new password'
+            ? `Enter the code sent to ${email} and choose a new password.`
             : 'Enter your email and we\'ll send you a verification code'}
         </p>
 
@@ -130,7 +131,7 @@ export default function ResetPassword() {
             </motion.div>
           )}
 
-<form onSubmit={otpSent ? handlePasswordReset : handleSendVerification} className="space-y-6">
+<form noValidate onSubmit={otpSent ? handlePasswordReset : handleSendVerification} onChange={() => setError('')} className="space-y-6">
           {!otpSent ? (
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">
@@ -214,7 +215,7 @@ export default function ResetPassword() {
             type="submit"
             variant="fantasy"
             className="w-full py-2 flex items-center justify-center"
-            disabled={isLoading || (!otpSent && !email) || (otpSent && (otp.length !== 6 || newPassword !== confirmPassword))}
+            disabled={isLoading}
           >
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
