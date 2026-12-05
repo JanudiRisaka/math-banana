@@ -4,21 +4,13 @@ Math Banana is a browser game where players solve timed arithmetic puzzles, earn
 
 ## Screenshots
 
-### Home
+![Math Banana home page with the Start Adventure button](docs/screenshots/home.webp)
 
-![Math Banana home screen](docs/screenshots/home.webp)
-
-### Gameplay
-
-![An active Math Banana puzzle with the round timer, lives, and answer box](docs/screenshots/gameplay.webp)
-
-### Leaderboard
-
-![Math Banana leaderboard showing ten demo players ranked by high score](docs/screenshots/leaderboard.webp)
+The [full screenshot gallery](docs/SCREENSHOTS.md) follows the app from signup and OTP verification through gameplay, the leaderboard, profile editing, and password reset.
 
 ## How to play
 
-Sign up, verify your email, and choose a difficulty. Email verification creates your account and signs you in. Finish signup in the same browser within 30 minutes. Each game starts with three lives. Correct answers earn points and wrong answers cost a life. The game ends when the timer runs out or you run out of lives. Your profile shows your high score and daily streak.
+Sign up, verify your email, and choose a difficulty. Email verification creates your account and signs you in. Finish signup in the same browser within 30 minutes. Each game starts with three lives. Correct answers earn points and wrong answers cost a life. The game ends when the timer runs out or you run out of lives. Your profile shows your high score and daily streak. Open [Help](docs/SCREENSHOTS.md#help) to practice a puzzle and see how the scoring works.
 
 | Difficulty | Time limit | Points per correct answer |
 | --- | ---: | ---: |
@@ -128,8 +120,9 @@ npx --yes newman@6.2.3 run qa/postman/math-banana.postman_collection.json --fold
 
 ### Live-service checks before submission
 
-1. Sign up with a test account, receive the verification code, verify the account, and sign in. Use **Forgot password?** to check that a reset code also arrives.
-2. Play a round against the live Banana API. Refresh the profile and confirm the completed round is reflected in the stats.
-3. Play with a second test account and confirm the leaderboard ranks both accounts by high score.
+1. Sign up with a fresh test email. Confirm the OTP page opens and MongoDB has no user record until you submit the correct code. Sign out and sign in again.
+2. Use **Forgot password?** to request a reset code. Toggle both password fields, set a new password, and confirm it works.
+3. Play a round against the live Banana API. Refresh the profile and confirm the completed round is reflected in the stats.
+4. Play with a second test account and confirm the leaderboard ranks both accounts by high score.
 
-Record the actual results of these checks after running the app with a test database and mail configuration.
+Record results in the [manual test checklist](qa/MANUAL-TESTING.md) after running the app with a test database and mail configuration.
