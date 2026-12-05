@@ -1,12 +1,29 @@
-# React + Vite
+# Math Banana frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React and Vite client provides the home and Help pages, timed puzzle rounds, leaderboard, profile, and account forms.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+From the repository root, install the frontend dependencies, copy `client/.env.example` to `client/.env`, and start Vite.
 
-## Expanding the ESLint configuration
+```bash
+npm --prefix client ci
+npm --prefix client run dev
+```
 
-If you are developing a production application, we recommend using TypeScript and enable type-aware lint rules. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The example environment uses the backend on port 5000. Start the [Express backend](../README.md#run-locally) in another terminal for sign-in, email codes, profiles, and saved scores.
+
+## Routes
+
+| Route | What you can do |
+| --- | --- |
+| `/` | Open the home page and start the game. |
+| `/help` | Practice a puzzle and compare difficulties. |
+| `/game` | Choose a challenge and play after signing in. |
+| `/leaderboard` | See the high-score rankings after signing in. |
+| `/profile` | View and update your profile after signing in. |
+| `/signin`, `/signup` | Sign in or start creating an account. |
+| `/verify-email` | Enter an OTP to finish signup. |
+| `/reset-password` | Request a code and choose a new password. |
+
+See the [screen gallery](../docs/SCREENSHOTS.md) for the current interface, the [architecture notes](../docs/ARCHITECTURE.md) for the client and API flow, and the [manual test cases](../qa/MANUAL-TESTING.md) for browser checks.
