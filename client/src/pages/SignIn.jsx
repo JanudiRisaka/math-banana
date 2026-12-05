@@ -38,6 +38,11 @@ export default function SignIn() {
       // Use the auth context's signin function
       const result = await signin(email, password);
 
+      if (result.code === 'EMAIL_VERIFICATION_REQUIRED') {
+        navigate('/verify-email', { state: { email } });
+        return;
+      }
+
       if (result.success) {
         toast.success('Signed in successfully!');
         navigate('/');

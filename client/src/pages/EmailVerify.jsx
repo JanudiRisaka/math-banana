@@ -77,6 +77,9 @@ const EmailVerify = () => {
         <h1 className="text-3xl font-bold text-white mb-4 text-center">
           Verify Your Email
         </h1>
+        <p className="mb-6 text-center text-sm text-gray-300">
+          Verify your email to finish signing up.
+        </p>
 
         <form onSubmit={isOtpSent ? handleSubmit : handleSendOtp} className="space-y-6">
           {isOtpSent ? (

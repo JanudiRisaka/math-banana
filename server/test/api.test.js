@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import bcryptjs from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import app from '../app.js';
 import transporter from '../config/nodemailer.js';
 import User from '../models/user.model.js';
@@ -102,6 +103,38 @@ function setMailTestEnvironment(t) {
     });
   }
 }
+
+test('sign-in and an existing session require email verification', async t => {
+  setMailTestEnvironment(t);
+  const credentials = { email: 'pending@example.com', password: 'TestPassword123' };
+  const user = {
+    _id: '507f1f77bcf86cd799439011',
+    isAccountVerified: false,
+    password: await bcryptjs.hash(credentials.password, 4),
+  };
+  t.mock.method(User, 'findOne', async () => user);
+  t.mock.method(User, 'exists', async filter => {
+    assert.deepEqual(filter, { _id: user._id, isAccountVerified: true });
+    return user.isAccountVerified ? { _id: user._id } : null;
+  });
+  const session = jwt.sign({ userId: user._id }, process.env.JWT_SECRET);
+  const checkSession = () => fetch(`${baseUrl}/api/auth/is-auth`, {
+    headers: { Cookie: `token=${session}` },
+  });
+
+  const pending = await postAuth('signin', credentials);
+  assert.equal(pending.status, 403);
+  assert.equal((await pending.json()).code, 'EMAIL_VERIFICATION_REQUIRED');
+  assert.equal(pending.headers.get('set-cookie'), null);
+  assert.equal((await checkSession()).status, 403);
+
+  user.isAccountVerified = true;
+
+  const accepted = await postAuth('signin', credentials);
+  assert.equal((await accepted.json()).success, true);
+  assert.match(accepted.headers.get('set-cookie'), /^token=/);
+  assert.equal((await (await checkSession()).json()).success, true);
+});
 
 test('a welcome email failure does not undo verification or allow OTP reuse', async t => {
   setMailTestEnvironment(t);

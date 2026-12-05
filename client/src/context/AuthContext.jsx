@@ -184,6 +184,10 @@ export function AuthProvider({ children }) {
 
         const data = await handleResponse(response, '/api/auth/signin');
 
+        if (response.status === 403 && data.code === 'EMAIL_VERIFICATION_REQUIRED') {
+          return data;
+        }
+
         if (!response.ok || !data.success) {
           throw new Error(data.message || 'Authentication failed');
         }

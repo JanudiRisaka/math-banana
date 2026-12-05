@@ -93,7 +93,7 @@ export const signup = async (req, res) => {
 
 		return res.status(201).json({
 			success: true,
-			message: 'Registration successful. Please verify your email.',
+			message: 'Verify your email to finish signing up.',
 			email: user.email
 		});
 	} catch (error) {
@@ -141,6 +141,14 @@ export const signin = async (req, res) => {
 
 		if (!isPasswordMatch) {
 			return res.json({ success: false, message: "Invalid password" });
+		}
+
+		if (!user.isAccountVerified) {
+			return res.status(403).json({
+				success: false,
+				code: 'EMAIL_VERIFICATION_REQUIRED',
+				message: 'Verify your email to finish signing up.'
+			});
 		}
 
 	// Generate JWT token for the session
