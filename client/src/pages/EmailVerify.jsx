@@ -1,36 +1,21 @@
 // Defines the page where users verify their email address using an OTP sent to them.
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { OtpInput } from '../components/Auth/OtpInput';
-import toast from 'react-hot-toast';
+import { authErrorMessage, emailSchema } from '../components/Auth/authFormValidation';
 
 const EmailVerify = () => {
   const [otp, setOtp] = useState('');
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [sendError, setSendError] = useState('');
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [formError, setFormError] = useState('');
   const [timeLeft, setTimeLeft] = useState(0);
-  const { sendVerificationOtp, verifyEmail, isLoading } = useAuth();
+  const { sendVerificationOtp, verifyEmail } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [isCheckingState, setIsCheckingState] = useState(true);
-
-  // Consolidated state validation
-  useEffect(() => {
-    const verifyState = () => {
-      if (!location.state?.email || !location.state?.fromSignUp) {
-        console.warn('Invalid access - redirecting to signup');
-        return;
-      }
-
-      setEmail(location.state.email.trim().toLowerCase());
-      setIsCheckingState(false);
-    };
-
-    verifyState();
-  }, [location, navigate]);
+  const [email, setEmail] = useState(location.state?.email ?? '');
 
   // OTP resend timer
   useEffect(() => {
@@ -43,17 +28,21 @@ const EmailVerify = () => {
     return () => clearInterval(timer);
   }, [timeLeft]);
 
-  const handleSendOtp = async () => {
+  const handleSendOtp = async (event) => {
+    event.preventDefault();
+    if (isSending || isVerifying || timeLeft > 0) return;
     setIsSending(true);
-    setSendError('');
+    setFormError('');
 
     try {
-      await sendVerificationOtp(email);
+      const address = emailSchema.parse(email.trim());
+      await sendVerificationOtp(address);
+      setEmail(address);
       setOtp('');
       setIsOtpSent(true);
       setTimeLeft(60);
     } catch (error) {
-      setSendError(error.message || 'Failed to send OTP');
+      setFormError(authErrorMessage(error, 'Could not send the verification code. Please try again.'));
     } finally {
       setIsSending(false);
     }
@@ -61,28 +50,29 @@ const EmailVerify = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSending || isVerifying) return;
+    if (otp.length !== 6) {
+      setFormError('Enter the six-digit code from your email.');
+      return;
+    }
+    setIsVerifying(true);
+    setFormError('');
     try {
-
       const data = await verifyEmail(email, otp);
 
       if (data.success) {
-        toast.success('Email verified successfully!');
-
         navigate('/');
         window.location.reload();
       } else {
-        toast.error(data.message || 'Verification failed');
+        setFormError(authErrorMessage(data.message, 'Could not verify your email. Please try again.'));
       }
 
     } catch (error) {
-      console.error('Verification error:', error);
-      toast.error(error.message || 'Verification failed');
+      setFormError(authErrorMessage(error, 'Could not verify your email. Please try again.'));
+    } finally {
+      setIsVerifying(false);
     }
   };
-
-  if (isCheckingState) {
-    return <div className="text-white text-center p-8">Verifying access...</div>;
-  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-[#001B3D]/90 to-[#000B1A]/90">
@@ -90,38 +80,59 @@ const EmailVerify = () => {
         <h1 className="text-3xl font-bold text-white mb-4 text-center">
           Verify Your Email
         </h1>
+        <p className="mb-6 text-center text-sm text-gray-300">
+          Verify your email to finish signing up.
+        </p>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="text-center text-gray-300 mb-6">
-            {email && `Verification code will be sent to ${email}`}
-          </div>
+        <form noValidate onSubmit={isOtpSent ? handleSubmit : handleSendOtp} onChange={() => setFormError('')} className="space-y-6">
+          {isOtpSent ? (
+            <p role="status" className="text-sm text-green-300">Check your inbox at {email} for the verification code.</p>
+          ) : (
+            <div>
+              <label htmlFor="verification-email" className="block text-sm font-medium text-gray-300 mb-1">
+                Email
+              </label>
+              <input
+                id="verification-email"
+                type="email"
+                autoComplete="email"
+                required
+                disabled={isSending}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="w-full rounded-lg border border-white/20 bg-white/5 p-3 text-white"
+              />
+            </div>
+          )}
 
-          {sendError && <p role="alert" className="text-sm text-red-300">{sendError}</p>}
-
-          {isOtpSent && <p role="status" className="text-sm text-green-300">Check your inbox for the verification code.</p>}
+          {formError && <p role="alert" className="text-sm text-red-300">{formError}</p>}
 
           {isOtpSent && (
             <>
               <OtpInput value={otp} onChange={setOtp} />
               <button
                 type="submit"
-                disabled={isLoading || otp.length !== 6}
+                disabled={isVerifying || isSending}
                 className="w-full py-3 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg disabled:opacity-50"
               >
-                {isLoading ? 'Verifying...' : 'Submit OTP'}
+                {isVerifying ? 'Verifying...' : 'Submit OTP'}
               </button>
             </>
           )}
 
           <button
-            type="button"
-            onClick={handleSendOtp}
-            disabled={timeLeft > 0 || isSending}
+            type={isOtpSent ? 'button' : 'submit'}
+            onClick={isOtpSent ? handleSendOtp : undefined}
+            disabled={timeLeft > 0 || isSending || isVerifying}
             className="w-full py-3 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
           >
             {isSending ? 'Sending OTP…' : timeLeft > 0 ? `Resend OTP in ${timeLeft}s` : isOtpSent ? 'Resend OTP' : 'Send OTP to Verify'}
           </button>
         </form>
+        <div className="mt-4 flex justify-between text-sm text-gray-300">
+          <Link to="/signup" className="hover:text-white">Restart sign up</Link>
+          <Link to="/signin" className="hover:text-white">Back to sign in</Link>
+        </div>
       </div>
     </div>
   );

@@ -1,9 +1,11 @@
 // This file manages user profile operations, including fetching, updating, and deleting user data.
 import User from '../models/user.model.js';
 import Game from '../models/game.model.js';
+import GameRound from '../models/gameRound.model.js';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import { clearSessionCookie } from '../utils/sessionCookie.js';
 
 dotenv.config();
 
@@ -52,7 +54,7 @@ export const getUserDetails = async (req, res) => {
           highScore: gameData.highScore || 0,
           gamesPlayed: gameData.gamesPlayed || 0,
           avgScore: gameData.gamesPlayed > 0
-            ? Math.round(gameData.totalScore / gameData.gamesPlayed)
+            ? Math.round((gameData.totalScore ?? 0) / gameData.gamesPlayed)
             : 0,
           lastPlayed: gameData.lastPlayed,
           lastGameScore: gameData.lastGameScore || 0,
@@ -220,6 +222,8 @@ export const deleteUser = async (req, res) => {
         { session }
       );
 
+      await GameRound.deleteMany({ user: userId }, { session });
+
       // 2. Delete the user
       const deletedUser = await User.findByIdAndDelete(
         userId,
@@ -241,20 +245,8 @@ export const deleteUser = async (req, res) => {
       await session.commitTransaction();
       session.endSession();
 
-      // Clear authentication cookie
-      res.clearCookie("jwt", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
-      });
-
-      res.status(200)
-      .clearCookie("jwt", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
-      })
-      .json({
+      clearSessionCookie(res);
+      return res.status(200).json({
         success: true,
         message: 'Account and all game data deleted successfully',
         deletedGames: gameDeleteResult.deletedCount

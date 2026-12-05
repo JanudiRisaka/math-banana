@@ -5,12 +5,12 @@ import { Sparkles, ArrowLeft, Mail, Lock, Loader2, Eye, EyeOff } from 'lucide-re
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Layout/Button';
 import { z } from 'zod';
-import toast from 'react-hot-toast';
+import { authErrorMessage, emailSchema } from '../components/Auth/authFormValidation';
 import { useAuth } from '../context/AuthContext';
 
 const signInSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  email: emailSchema,
+  password: z.string().min(1, 'Enter your password.'),
 });
 
 export default function SignIn() {
@@ -32,26 +32,17 @@ export default function SignIn() {
     setError('');
 
     try {
-      // Validate with Zod
-      signInSchema.parse({ email, password });
+      const credentials = signInSchema.parse({ email: email.trim(), password });
+      const result = await signin(credentials.email, credentials.password);
 
-      // Use the auth context's signin function
-      const result = await signin(email, password);
-
-      if (result.success) {
-        toast.success('Signed in successfully!');
-        navigate('/');
+      if (result.code === 'EMAIL_VERIFICATION_REQUIRED') {
+        navigate('/verify-email', { state: { email: credentials.email } });
+        return;
       }
 
+      if (result.success) navigate('/');
     } catch (err) {
-      let errorMessage = err.message;
-      if (err instanceof z.ZodError) {
-        errorMessage = err.errors[0].message;
-      } else if (err.response) {
-        errorMessage = err.response.data?.message || 'Sign in failed';
-      }
-      setError(errorMessage);
-      toast.error(errorMessage);
+      setError(authErrorMessage(err, 'Could not sign in. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -93,6 +84,7 @@ export default function SignIn() {
 
           {error && (
             <motion.div
+              role="alert"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-center"
@@ -101,7 +93,7 @@ export default function SignIn() {
             </motion.div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} onChange={() => setError('')} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">
                 Email
@@ -155,6 +147,9 @@ export default function SignIn() {
                 className="text-sm text-yellow-400 hover:text-yellow-300"
               >
                 Forgot password?
+              </Link>
+              <Link to="/verify-email" className="text-sm text-yellow-400 hover:text-yellow-300">
+                Verify email
               </Link>
             </div>
 

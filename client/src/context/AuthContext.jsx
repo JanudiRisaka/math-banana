@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const AuthContext = createContext();
@@ -15,8 +15,7 @@ export function AuthProvider({ children }) {
   const handleResponse = async (response, endpoint) => {
     const contentType = response.headers.get('content-type');
     if (!contentType?.includes('application/json')) {
-      const text = await response.text();
-      throw new Error(`Invalid response from ${endpoint}: ${text.slice(0, 100)}`);
+      throw new SyntaxError(`Invalid response from ${endpoint}`);
     }
     return response.json();
   };
@@ -25,6 +24,11 @@ export function AuthProvider({ children }) {
     setUser(newUserData);
     localStorage.setItem('user', JSON.stringify(newUserData));
   };
+
+  const clearSession = useCallback(() => {
+    setUser(null);
+    localStorage.removeItem('user');
+  }, []);
 
   const checkServerHealth = async () => {
     try {
@@ -41,8 +45,13 @@ export function AuthProvider({ children }) {
         credentials: 'include'
       });
 
+      if ([401, 403, 404].includes(userResponse.status)) {
+        clearSession();
+        return null;
+      }
       if (!userResponse.ok) {
-        throw new Error('Failed to fetch user data');
+        const failure = await handleResponse(userResponse, '/api/user/data');
+        throw new Error(failure.message || `User data request failed (${userResponse.status})`);
       }
 
       const userData = await handleResponse(userResponse, '/api/user/data');
@@ -80,33 +89,6 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Verify authentication status on initial load
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        await checkServerHealth();
-        const response = await fetch(`${API_BASE_URL}/api/auth/is-auth`, {
-          credentials: 'include'
-        });
-
-        if (response.ok) {
-          await fetchUserData();
-        } else {
-          // Clear user data if not authenticated
-          setUser(null);
-          localStorage.removeItem('user');
-        }
-      } catch (error) {
-        console.error('Auth check error:', error);
-        setError(error.message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, []);
-
   const authActions = {
     checkAuthStatus: async () => {
       setIsLoading(true);
@@ -117,29 +99,18 @@ export function AuthProvider({ children }) {
           credentials: 'include'
         });
 
-        if (!response.ok) {
-          setUser(null);
-          localStorage.removeItem('user');
-          return { isAuthenticated: false };
-        }
-
-        const data = await handleResponse(response, '/api/auth/is-auth');
-
-        if (data.success) {
-          // Only fetch user data if we don't have it already
-          if (!user) {
+        if (response.ok) {
+          const data = await handleResponse(response, '/api/auth/is-auth');
+          if (data.success) {
             const userData = await fetchUserData();
-            return { isAuthenticated: true, user: userData };
+            if (userData) return { isAuthenticated: true, user: userData };
           }
-
-          return { isAuthenticated: true, user };
         }
 
-        setUser(null);
-        localStorage.removeItem('user');
+        clearSession();
         return { isAuthenticated: false };
       } catch (error) {
-        console.error('Auth check error:', error);
+        clearSession();
         setError(error.message);
         return { isAuthenticated: false };
       } finally {
@@ -148,23 +119,28 @@ export function AuthProvider({ children }) {
     },
 
     signup: async (credentials) => {
+      const signal = AbortSignal.timeout(15_000);
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/signup`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(credentials),
-          credentials: 'include'
+          credentials: 'include',
+          signal
         });
+        const data = await response.json();
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Signup failed');
+          throw new Error(data.message || 'Signup failed');
         }
-        return await response.json();
+        return data;
       } catch (err) {
-        const errorMessage = err.message.includes('Failed to fetch')
-          ? 'Cannot connect to server. Check your network connection.'
-          : err.message;
-        throw new Error(errorMessage);
+        if (signal.aborted) {
+          throw new Error('Signup took too long. Please try again.');
+        }
+        if (err instanceof TypeError) {
+          throw new Error('Cannot connect to the server. Check your connection and try again.');
+        }
+        throw err;
       }
     },
 
@@ -179,13 +155,15 @@ export function AuthProvider({ children }) {
 
         const data = await handleResponse(response, '/api/auth/signin');
 
-        if (!response.ok) {
+        if (response.status === 403 && data.code === 'EMAIL_VERIFICATION_REQUIRED') {
+          return data;
+        }
+
+        if (!response.ok || !data.success) {
           throw new Error(data.message || 'Authentication failed');
         }
 
-        // Get user data after successful authentication
         const userData = await fetchUserData();
-        // Remove this line: navigate('/'); - it's undefined here
         return { success: true, user: userData };
       } catch (err) {
         setError(err.message);
@@ -239,7 +217,6 @@ export function AuthProvider({ children }) {
           credentials: 'include'
         });
         const data = await response.json();
-        console.log('Verify-email API response:', data);
 
         if (!response.ok) {
           throw new Error(data.message || 'Verification failed');
@@ -301,6 +278,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         updateUser,
+        clearSession,
         isAuthenticated: !!user,
         isLoading,
         error,

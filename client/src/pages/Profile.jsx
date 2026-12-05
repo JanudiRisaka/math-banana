@@ -1,5 +1,3 @@
-/* Defines the page where users verify their email address using
-an OTP sent to them.*/
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
@@ -10,54 +8,42 @@ import Actions from '../components/Profile/Actions';
 import UpdateModal from '../components/Profile/UpdateModal';
 import DeleteModal from '../components/Profile/DeleteModal';
 import { useAuth } from '../context/AuthContext';
-import { useGame } from '../context/GameContext';
 
 const Profile = () => {
-  const { user: authUser, updateUser, isLoading: authLoading, error: authError } = useAuth();
+  const { user: authUser, updateUser, clearSession, isLoading: authLoading } = useAuth();
   const {
     userProfile,
     userStats,
     loading: userLoading,
-    error: userError,
     fetchUserProfile,
     updateProfile,
-    deleteAccount,
-    logout
+    deleteAccount
   } = useUser();
-  const { fetchUserStats } = useGame();
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [fetchError, setFetchError] = useState(null);
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const navigate = useNavigate();
+  const userId = authUser?.id ?? authUser?._id;
 
-  // Navigation handling
   useEffect(() => {
-    if (!authLoading && !authUser) {
-      navigate('/signin');
-    }
-  }, [authUser, authLoading, navigate]);
+    if (!userId) return;
 
-  // Profile data fetching using UserContext
-  useEffect(() => {
-    if (authUser && !userProfile) {
-      const loadProfile = async () => {
-        try {
-          setFetchError(null);
-          await fetchUserProfile(true);
-          fetchUserStats();
-        } catch (err) {
-          console.error('Error fetching profile:', err);
-          setFetchError(err.message);
-          if (err.message?.includes('Not Authorized') || err.message?.includes('401')) {
-            navigate('/signin');
-          }
-        }
-      };
+    const controller = new AbortController();
+    setFetchError(null);
+    fetchUserProfile(controller.signal).catch(error => {
+      if (controller.signal.aborted) return;
+      if ([401, 403, 404].includes(error.status)) {
+        clearSession();
+        return;
+      }
 
-      loadProfile();
-    }
-  }, [authUser, userProfile, fetchUserProfile, fetchUserStats, navigate]);
+      setFetchError(error.message);
+    });
+
+    return () => controller.abort();
+  }, [userId, profileAttempt, fetchUserProfile, clearSession]);
 
   // Handle loading state
   if (authLoading || userLoading) {
@@ -69,12 +55,12 @@ const Profile = () => {
   }
 
   // Handle error state
-  if (authError || userError || fetchError) {
+  if (fetchError) {
     return (
       <div className="w-full max-w-4xl mx-auto p-6 text-red-400 text-center">
-        <p className="mb-4">{authError || userError || fetchError}</p>
+        <p role="alert" className="mb-4">{fetchError}</p>
         <button
-          onClick={() => window.location.reload()}
+          onClick={() => setProfileAttempt(attempt => attempt + 1)}
           className="mt-2 px-4 py-2 bg-yellow-500 text-black rounded hover:bg-yellow-400"
         >
           Try Again
@@ -94,17 +80,14 @@ const Profile = () => {
       updateUser(updatedUser);  // Pass the updated user data
       setShowUpdateModal(false);
     } catch (err) {
-      console.error('Update error:', err);
+      setFetchError(err.message || 'Could not update your profile.');
     }
   };
 
   const handleDeleteAccount = async () => {
-    try {
-      await deleteAccount();
-      navigate('/signup');
-    } catch (err) {
-      console.error('Delete error:', err);
-    }
+    await deleteAccount();
+    clearSession();
+    navigate('/signin', { replace: true });
   };
 
   return (

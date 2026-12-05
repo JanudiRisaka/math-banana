@@ -1,5 +1,6 @@
 // This file defines authentication-related routes such as signup, signin, OTP verification, and logout.
 import express from "express";
+import rateLimit from "express-rate-limit";
 import {
 	signup,
 	signin,
@@ -13,6 +14,13 @@ import {
 import userAuth from "../middleware/userAuth.js";
 
 const authRoutes = express.Router();
+const verificationLimiter = rateLimit({
+	windowMs: 5 * 60 * 1000,
+	limit: 20,
+	standardHeaders: true,
+	legacyHeaders: false,
+	message: { success: false, message: 'Too many verification attempts. Please try again in a few minutes.' }
+});
 
 // User registration
 authRoutes.post("/signup", signup);
@@ -27,7 +35,7 @@ authRoutes.post("/logout", userAuth, logout);
 authRoutes.post("/send-verify-otp", sendVerifyOtp);
 
 // Verify email with OTP
-authRoutes.post("/verify-email", verifyEmail);
+authRoutes.post("/verify-email", verificationLimiter, verifyEmail);
 
 // Check if user is authenticated (protected route)
 authRoutes.get("/is-auth", userAuth, isAuthenticated);

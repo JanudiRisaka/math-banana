@@ -7,12 +7,12 @@ flowchart TD
     DB["MongoDB"]
     Banana["Banana API"]
     DiceBear["DiceBear"]
-    Brevo["Brevo SMTP"]
+    SMTP["SMTP provider"]
     Browser -->|Puzzles| Banana
     Browser -->|Avatar images| DiceBear
     Browser -->|Accounts, profiles, scores| API
     API -->|User and game records| DB
-    API -->|Verification and reset emails| Brevo
+    API -->|Verification and reset emails| SMTP
 ```
 
 ## How a game works
@@ -38,7 +38,7 @@ These endpoints expect the signed-in session cookie. Successful responses use th
 
 | Method and path | Request | Successful result |
 | --- | --- | --- |
-| `POST /api/game/scores` | JSON body with `score` and optional ISO date `playedDate` | Updated high score, daily streak, last played date, last game score, and wins. |
+| `POST /api/game/scores` | JSON body with `score`, optional ISO date `playedDate`, and optional UUID `roundId`. Keep the same `roundId` when retrying a round. | Updated high score, daily streak, last played date, last game score, and wins. |
 | `GET /api/game/stats` | Session cookie | High score, daily streak, last played date, games played, and wins. |
 | `GET /api/game/leaderboard` | Session cookie | Up to 10 records with positive high scores, sorted highest first. Each entry includes the player's username and avatar. |
 

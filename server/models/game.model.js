@@ -26,6 +26,16 @@ const gameSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  totalScore: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  bestStreak: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   dailyStreak: {
     type: Number,
     default: 0,

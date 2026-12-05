@@ -10,7 +10,7 @@ import { Button } from '../Layout/Button';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../../context/GameContext';
 
-const GameOver = ({ score, onRestart }) => {
+const GameOver = ({ score, onRestart, saveStatus, onRetrySave }) => {
   // Context usage for state management
   const navigate = useNavigate();
   const { highScore, dailyStreak } = useGame();
@@ -98,11 +98,20 @@ const GameOver = ({ score, onRestart }) => {
           </div>
         </div>
 
+        {saveStatus === 'saving' && <p role="status" className="mb-4 text-gray-300">Saving your score…</p>}
+        {saveStatus === 'failed' && (
+          <div className="mb-6">
+            <p role="alert" className="mb-2 text-red-300">Could not confirm your score was saved.</p>
+            <Button variant="fantasy" onClick={onRetrySave}>Retry Save</Button>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row justify-center gap-4">
           <Button
             variant="fantasy"
             size="lg"
             onClick={onRestart}
+            disabled={saveStatus === 'saving'}
             className="group"
           >
             <RotateCcw className="w-5 h-5 mr-2 group-hover:rotate-180 transition-transform duration-500" />
@@ -113,6 +122,7 @@ const GameOver = ({ score, onRestart }) => {
             variant="ghost"
             size="lg"
             onClick={() => handleNavigation('/')}
+            disabled={saveStatus === 'saving'}
             className="text-white hover:text-yellow-400"
           >
             <Home className="w-5 h-5 mr-2" />
