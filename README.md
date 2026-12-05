@@ -2,6 +2,20 @@
 
 Math Banana is a browser game where players solve timed arithmetic puzzles, earn points, and compete on a leaderboard. I built it for **CIS045-3 Distributed Service Architectures** at the University of Bedfordshire.
 
+## Screenshots
+
+### Home
+
+![Math Banana home screen](docs/screenshots/home.webp)
+
+### Gameplay
+
+![An active Math Banana puzzle with the round timer, lives, and answer box](docs/screenshots/gameplay.webp)
+
+### Leaderboard
+
+![Math Banana leaderboard showing ten demo players ranked by high score](docs/screenshots/leaderboard.webp)
+
 ## How to play
 
 Sign up, verify your email, sign in, and choose a difficulty. Each game starts with three lives. Correct answers earn points and wrong answers cost a life. The game ends when the timer runs out or you run out of lives. Your profile shows your high score and daily streak.
@@ -45,6 +59,16 @@ npm --prefix client run dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173). The API listens on port 5000 by default. Open [the health endpoint](http://localhost:5000/api/health) to check that it responds.
+
+## Demo data
+
+For a recording or screenshots, point `MONGO_URI` in `server/.env` to a dedicated demo database named `math_banana_demo`. After installing the server dependencies, run this from the repository root:
+
+```bash
+node --env-file=server/.env server/scripts/seed-demo.mjs math_banana_demo
+```
+
+This adds ten fictional players and their scores. You can run it again without adding duplicates. Sign in with your own test account, then open **Leaderboard** to see the demo players.
 
 ## Architecture and coursework
 
