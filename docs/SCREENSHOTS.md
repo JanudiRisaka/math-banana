@@ -1,6 +1,8 @@
 # Math Banana screenshots
 
-These screenshots show the app running locally with fictional players in a dedicated demo database. The gameplay screenshot uses a fixed example puzzle. Signup and reset use a local test mail transport.
+These screenshots show the app running locally with fictional players in a dedicated demo database. The gameplay and round results use a fixed example puzzle. The results capture uses a simulated score-save response. Signup and reset use a local test mail transport.
+
+[Start and learn](#start-and-learn) · [Play and track scores](#play-and-track-scores) · [Manage your profile](#manage-your-profile) · [Account screens](#sign-in-sign-up-and-reset-your-password)
 
 ## Start and learn
 
@@ -30,6 +32,12 @@ Use the puzzle, timer, and lives display to work out the missing digit before th
 
 ![An active round with the banana puzzle, timer, lives, and answer field](screenshots/gameplay.webp)
 
+### Round results
+
+When time or lives run out, review your score, best result, and streak.
+
+![Game Over with the final score, daily streak, all-time best, and Try Again button](screenshots/round-results.webp)
+
 ### Leaderboard
 
 Compare the ten demo players ranked by high score.
@@ -49,6 +57,12 @@ Review personal stats, recent activity, and account actions.
 Open **Update Profile** to edit your username or choose another avatar.
 
 ![Update Profile dialog with username, current avatar, and save controls](screenshots/update-profile.webp)
+
+### Avatar selection
+
+Preview a generated avatar and apply it to the profile form before saving.
+
+![Avatar editor showing a preview, a style selector, and an Apply This Avatar button](screenshots/avatar-selection.webp)
 
 ## Sign in, sign up, and reset your password
 
