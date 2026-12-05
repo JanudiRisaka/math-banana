@@ -184,6 +184,7 @@ export const getLeaderboard = async (req, res) => {
         $project: {
           _id: 1, // Include ID for frontend identification
           user: {
+            _id: 1,
             username: 1,
             avatar: 1
           },
