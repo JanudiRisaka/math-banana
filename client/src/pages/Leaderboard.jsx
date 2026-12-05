@@ -99,7 +99,7 @@ const Leaderboard = () => {
                   <img
                     src={entry.user.avatar}
                     alt={entry.user.username}
-                    className="w-10 h-10 rounded-full mr-3 border border-white/20"
+                    className="w-10 h-10 rounded-full mr-3 border border-white/20 object-cover"
                   />
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center mr-3">

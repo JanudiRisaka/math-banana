@@ -29,7 +29,7 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:", "https://marcconrad.com"],
+      imgSrc: ["'self'", "data:", "https://marcconrad.com", "https://api.dicebear.com"],
       connectSrc: ["'self'", clientUrl]
     }
   }

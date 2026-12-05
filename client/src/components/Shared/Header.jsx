@@ -78,9 +78,9 @@ function Header() {
     // Display avatar if available
     return (
       <img
-        src={user.avatar + `?${new Date().getTime()}`} // Force image refresh
+        src={user.avatar} // Force image refresh
         alt="User Avatar"
-        className="w-8 h-8 rounded-full border-2 border-yellow-400 object-cover"
+        className="w-8 h-8 rounded-full border-2 border-yellow-400 object-cover object-cover"
         onError={() => setAvatarError(true)}
       />
     );

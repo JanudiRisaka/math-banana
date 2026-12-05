@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { clearSessionCookie } from '../utils/sessionCookie.js';
+import { isProfileAvatar } from '../utils/profileAvatar.js';
 
 dotenv.config();
 
@@ -175,11 +176,11 @@ export const updateUserDetails = async (req, res) => {
       updates.password = await bcrypt.hash(password, 12);
     }
 
-    if (avatar) {
-      if (!avatar.startsWith('http')) {
+    if (avatar !== undefined) {
+      if (!isProfileAvatar(avatar)) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid avatar URL'
+          message: 'Could not use this profile photo. Choose a different photo or avatar.'
         });
       }
       updates.avatar = avatar;
@@ -189,7 +190,7 @@ export const updateUserDetails = async (req, res) => {
       user._id,
       { $set: updates },
       { new: true, runValidators: true }
-    ).select('-password -otp -otpExpiry');
+    ).select('_id username email avatar');
 
     return res.status(200).json({
       success: true,

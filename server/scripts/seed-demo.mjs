@@ -6,6 +6,7 @@ import User from '../models/user.model.js';
 import { demoPlayers } from './demo-players.mjs';
 
 const databaseName = process.argv[2];
+const demoAvatarStyles = ['avataaars', 'lorelei', 'bottts', 'pixel-art', 'thumbs'];
 
 try {
   if (!databaseName || !process.env.MONGO_URI) {
@@ -26,12 +27,20 @@ try {
   const now = new Date();
   const password = await bcrypt.hash(randomUUID(), 10);
 
-  for (const { username, highScore } of demoPlayers) {
+  for (const [index, { username, highScore }] of demoPlayers.entries()) {
+    const style = demoAvatarStyles[index % demoAvatarStyles.length];
+    const avatar = `https://api.dicebear.com/8.x/${style}/svg?seed=${encodeURIComponent(username)}`;
     const email = `math-banana-demo+${username.toLowerCase().replaceAll(' ', '-')}@example.test`;
     const user = await User.findOneAndUpdate(
       { email },
-      { $setOnInsert: { username, password, isAccountVerified: true, createdAt: now, updatedAt: now } },
+      { $setOnInsert: { username, password, avatar, isAccountVerified: true, createdAt: now, updatedAt: now } },
       { upsert: true, new: true, timestamps: false }
+    );
+
+    await User.updateOne(
+      { _id: user._id, avatar: { $in: [null, ''] } },
+      { $set: { avatar } },
+      { timestamps: false }
     );
 
     // Use the same ID for both collections so a retry can only create one demo game per player.
