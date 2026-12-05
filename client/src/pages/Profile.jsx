@@ -75,13 +75,9 @@ const Profile = () => {
   }
 
   const handleUpdateProfile = async (updateData) => {
-    try {
-      const updatedUser = await updateProfile(updateData);
-      updateUser(updatedUser);  // Pass the updated user data
-      setShowUpdateModal(false);
-    } catch (err) {
-      setFetchError(err.message || 'Could not update your profile.');
-    }
+    const updatedUser = await updateProfile(updateData);
+    updateUser({ ...authUser, ...updatedUser });
+    setShowUpdateModal(false);
   };
 
   const handleDeleteAccount = async () => {
@@ -115,6 +111,7 @@ const Profile = () => {
           onCancel={() => setShowUpdateModal(false)}
           onUpdate={handleUpdateProfile}
           currentAvatar={userProfile?.avatar || authUser?.avatar}
+          currentUsername={userProfile?.username || authUser?.username}
         />
       )}
 

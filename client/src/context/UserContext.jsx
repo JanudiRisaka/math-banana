@@ -39,30 +39,14 @@ export function UserProvider({ children }) {
     }
   }, []);
 
-  const validateAvatarUrl = (url) => {
-    try {
-      const validProtocols = ['http:', 'https:', 'data:'];
-      const parsedUrl = new URL(url);
-      return validProtocols.includes(parsedUrl.protocol);
-    } catch {
-      return false;
-    }
-  };
-
   const updateProfileData = async (updateData) => {
-    setLoading(true);
-    try {
-      if (updateData.avatar && !validateAvatarUrl(updateData.avatar)) {
-        throw new Error('Invalid avatar URL format');
-      }
-
-      const { data } = await api.put('/api/user/profile', updateData);
-      setUserProfile(prev => ({ ...prev, ...data.user }));
-      if (data.stats) setUserStats(data.stats);
-      return data.user;
-    } finally {
-      setLoading(false);
+    const { data } = await api.put('/api/user/profile', updateData);
+    if (!data?.success || !data.user) {
+      throw new Error(data?.message || 'Could not update your profile. Please try again.');
     }
+    setUserProfile(prev => ({ ...prev, ...data.user }));
+    if (data.stats) setUserStats(data.stats);
+    return data.user;
   };
 
   const updateAvatar = async (avatarUrl) => {

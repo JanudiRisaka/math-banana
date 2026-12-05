@@ -279,6 +279,26 @@ test('repeated round saves count once while different rounds update the score', 
   assert.equal(game.totalScore, 350);
 });
 
+test('profile updates reject invalid photos without changing the account', async t => {
+  setMailTestEnvironment(t);
+  const userId = '507f1f77bcf86cd799439011';
+  t.mock.method(User, 'exists', async () => ({ _id: userId }));
+  t.mock.method(User, 'findById', async () => ({ _id: userId }));
+  const write = t.mock.method(User, 'findByIdAndUpdate', () => {});
+  const token = jwt.sign({ userId }, process.env.JWT_SECRET);
+
+  for (const avatar of ['data:image/svg+xml;base64,AA==', 'data:image/jpeg;base64,AA==', 'not-a-url']) {
+    const response = await fetch(`${baseUrl}/api/user/profile`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: `token=${token}` },
+      body: JSON.stringify({ avatar }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).success, false);
+  }
+  assert.equal(write.mock.callCount(), 0);
+});
+
 test('deleting an account clears the sign-in cookie after the transaction commits', async t => {
   setMailTestEnvironment(t);
   const previousEnv = process.env.NODE_ENV;
